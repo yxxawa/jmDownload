@@ -13,16 +13,19 @@ public sealed class DesktopBridge
 {
     private readonly CoreWebView2 _webView;
     private readonly Window _owner;
+    private readonly Uri _origin;
 
-    public DesktopBridge(CoreWebView2 webView, Window owner)
+    public DesktopBridge(CoreWebView2 webView, Uri origin, Window owner)
     {
         _webView = webView;
         _owner = owner;
+        _origin = origin;
         _webView.WebMessageReceived += OnWebMessageReceived;
     }
 
     private async void OnWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
+        if (!WebViewBridge.IsAppPage(_origin, e.Source) || !WebViewBridge.IsAppPage(_origin, _webView.Source)) return;
         BridgeRequest? request = null;
         try
         {
@@ -91,6 +94,7 @@ public sealed class DesktopBridge
 
     private async Task SendResponseAsync(string requestId, BridgeResult result)
     {
+        if (!WebViewBridge.IsAppPage(_origin, _webView.Source)) return;
         var payload = JsonSerializer.Serialize(new
         {
             id    = requestId,

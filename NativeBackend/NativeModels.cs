@@ -94,6 +94,7 @@ public sealed class DownloadRequestDto : AppConfigDto
 
 public sealed class DownloadSettings
 {
+    public bool ItemDirectory { get; set; }
     public string BaseDir { get; set; } = string.Empty;
     public string? ImageSuffix { get; set; } = ".png";
     public string OutputFormat { get; set; } = "images";

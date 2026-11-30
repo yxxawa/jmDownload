@@ -14,20 +14,21 @@ internal static class NativeBackendSmoke
 {
     public static async Task<int> Main(string[] args)
     {
+        if (args.Length > 0 && args[0] is "--download-regression" or "--ui-origin-fixture") return await DownloadRegression.RunAsync(args);
         if (args.Length > 0 && args[0] == "--filename-selfcheck") return RunFilenameSelfCheck();
         if (args.Length > 0 && args[0] == "--webp-selfcheck") return RunWebPSelfCheck();
         if (args.Length > 1 && args[0] == "--storage-selfcheck") return await RunStorageSelfCheck(args[1], args.Length > 2 && args[2] == "--expect-masked");
         if (args.Length > 0 && args[0] == "--collection-selfcheck") return await RunCollectionSelfCheck();
+        if (args.Length > 0 && args[0] == "--artifact-selfcheck")
+        {
+            return RunArtifactSelfCheck(args.Length > 1 ? args[1] : null);
+        }
+
         await using var server = new NativeBackendServer();
         await server.StartAsync(new Progress<string>(Console.WriteLine));
 
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", server.Token);
-
-        if (args.Length > 0 && args[0] == "--artifact-selfcheck")
-        {
-            return RunArtifactSelfCheck(args.Length > 1 ? args[1] : null);
-        }
 
         if (args.Length > 0 && args[0] == "--serve")
         {

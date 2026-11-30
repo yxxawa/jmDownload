@@ -28,7 +28,7 @@ public partial class App : Application
             var assets = new Dictionary<string, int>();
             var assetPaths = new[]
             {
-                "index.html", "app.js", "styles.css", "desktop.css", "reader.js", "reader.css", "bulk.js", "bulk.css",
+                "index.html", "app.js", "ui-store.js", "styles.css", "desktop.css", "reader.js", "reader.css", "bulk.js", "bulk.css",
                 "brand/brand-avatar.webp", "brand/mascot-collection.webp", "brand/mascot-download.webp",
                 "brand/mascot-history.webp", "brand/mascot-home.webp", "brand/mascot-reading.webp",
                 "brand/mascot-retry.webp", "brand/mascot-search.webp", "brand/mascot-welcome.webp",

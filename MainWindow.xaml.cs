@@ -134,7 +134,7 @@ public partial class MainWindow : Window
         await Browser.EnsureCoreWebView2Async(env);
         ApplyWindowTheme(_windowIsDark);
         _webViewBridge = new WebViewBridge();
-        await _webViewBridge.ConfigureAsync(Browser.CoreWebView2, token, this);
+        await _webViewBridge.ConfigureAsync(Browser.CoreWebView2, baseUri, token, this);
 
         StatusText.Text = "正在整理书架与下载清单…";
         DetailText.Text = "马上就好，喜欢的故事正在路上。";

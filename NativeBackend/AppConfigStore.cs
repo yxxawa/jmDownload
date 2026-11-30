@@ -127,6 +127,7 @@ public sealed class AppConfigStore
         return new DownloadSettings
         {
             BaseDir = Path.GetFullPath(baseDir),
+            ItemDirectory = normalized.AutoPath,
             ImageSuffix = normalized.ImageFormat == "原始格式" ? null : normalized.ImageFormat,
             OutputFormat = normalized.OutputFormat,
             PdfMode = normalized.PdfMode,

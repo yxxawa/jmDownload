@@ -44,3 +44,17 @@ gh workflow run windows-build.yml --repo yxxawa/jmDownload --ref main -f release
 ```
 
 留空时仅构建 Actions 产物。填写标签时，工作流要求对应 Release 已存在，待 x64／ARM64 构建及 x64 自检全部成功，再替换同名 Windows EXE、向前推进原标签，并使用 `docs/releases/<tag>.md` 更新说明。目标提交必须包含原标签的历史；工作流不会创建 Release。安卓附件不参与这一步。
+
+## 下载完整性与界面持久化回归
+
+在 Windows 上运行离线用例（测试数据写入临时目录，不访问内容站点）：
+
+```powershell
+dotnet run --project DesktopShell.csproj -c Release -p:SmokeTest=true -- --download-regression
+# 可选：已安装 Python Playwright 与 Edge 时，复核两套前端跨端口重启
+python scripts/check-ui-restart.py
+```
+
+- 图片完成清单包含作品 ID、章节与相对页路径。旧清单仅在标题和章节 ID 对应时兼容；缺页会补下。归档反向转换在任务自己的暂存目录中完成，不覆盖同名的用户目录。
+- 新 ZIP / PDF 按作品及导出模式记录文件名与 SHA-256；共享目录中仅有同名的旧归档不能证明归属，不会冒充当前作品。按 ID 分目录保存的旧归档可按章节元数据核验后导入。
+- 原生客户端将最近搜索、下载历史和界面偏好保存在应用数据目录的 `ui-state.json`，不包含令牌。旧浏览器来源仍可访问的数据可迁移；已不可访问的旧端口数据不会自动找回。

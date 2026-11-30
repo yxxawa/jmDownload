@@ -191,35 +191,7 @@ public static class ArtifactTools
             }
         }
 
-        return Directory.EnumerateFiles(outputDir, "*" + suffix, SearchOption.TopDirectoryOnly)
-            .FirstOrDefault(path => CandidateNames(title, itemId)
-                .Contains(Path.GetFileNameWithoutExtension(path), StringComparer.OrdinalIgnoreCase));
-    }
-
-    public static string? FindImageSource(string outputDir, string title)
-    {
-        if (!Directory.Exists(outputDir))
-        {
-            return null;
-        }
-
-        var titleDir = Path.Combine(outputDir, SafeFilename(title));
-        if (Directory.Exists(titleDir) && EnumerateImages(titleDir).Count > 0)
-        {
-            return titleDir;
-        }
-
-        if (EnumerateDirectImages(outputDir).Count > 0)
-        {
-            return outputDir;
-        }
-
-        var childSources = Directory.EnumerateDirectories(outputDir, "*", SearchOption.TopDirectoryOnly)
-            .Where(dir => !Path.GetFileName(dir).StartsWith(".jmdownload_", StringComparison.Ordinal)
-                          && EnumerateImages(dir).Count > 0)
-            .ToList();
-
-        return childSources.Count == 1 ? childSources[0] : null;
+        return null;
     }
 
     public static void DeleteDirectoryIfChild(string parent, string child)
@@ -268,7 +240,11 @@ public static class ArtifactTools
 
     public static void MakeZip(string sourceDir, string outputPath)
     {
-        var images = EnumerateImages(sourceDir);
+        MakeZip(sourceDir, outputPath, EnumerateImages(sourceDir));
+    }
+
+    internal static void MakeZip(string sourceDir, string outputPath, List<string> images)
+    {
         if (images.Count == 0)
         {
             throw new InvalidOperationException("没有找到可打包的图片");
@@ -303,30 +279,17 @@ public static class ArtifactTools
         Directory.CreateDirectory(outputDir);
         var outputRoot = Path.GetFullPath(outputDir);
         using var archive = ZipFile.OpenRead(zipPath);
-        var index = 1;
-        foreach (var entry in archive.Entries
-                     .Where(entry => !string.IsNullOrWhiteSpace(entry.Name)
-                                     && ImageExtensions.Contains(Path.GetExtension(entry.Name).ToLowerInvariant()))
-                     .OrderBy(entry => entry.FullName, NaturalStringComparer.Instance))
+        var count = 0;
+        foreach (var entry in archive.Entries.Where(e => ImageExtensions.Contains(Path.GetExtension(e.Name).ToLowerInvariant())))
         {
-            var relative = entry.FullName.Replace('\\', '/');
-            if (relative.Contains("..", StringComparison.Ordinal))
-            {
-                relative = $"{index:D5}{Path.GetExtension(entry.Name)}";
-            }
-
-            var targetPath = Path.GetFullPath(Path.Combine(outputDir, relative.Replace('/', Path.DirectorySeparatorChar)));
-            if (!targetPath.StartsWith(outputRoot, StringComparison.OrdinalIgnoreCase))
-            {
-                targetPath = Path.Combine(outputDir, $"{index:D5}{Path.GetExtension(entry.Name)}");
-            }
-
-            Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
-            entry.ExtractToFile(targetPath, overwrite: true);
-            index++;
+            var target = OutputPaths.Child(outputRoot, entry.FullName);
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            // Reject duplicate entries and files not created by this extraction.
+            entry.ExtractToFile(target, overwrite: false);
+            count++;
         }
 
-        if (EnumerateImages(outputDir).Count == 0)
+        if (count == 0)
         {
             throw new InvalidOperationException("已有 ZIP 中没有可复用图片: " + zipPath);
         }

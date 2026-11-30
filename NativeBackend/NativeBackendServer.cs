@@ -22,6 +22,7 @@ public sealed class NativeBackendServer : IAsyncDisposable
     private readonly ImageRepository _images;
     private readonly ReaderService _reader;
     private readonly AppConfigStore _configStore;
+    private readonly UiStateStore _uiState;
     private readonly NativeDownloadManager _downloadManager;
     private Task? _listenTask;
 
@@ -43,6 +44,7 @@ public sealed class NativeBackendServer : IAsyncDisposable
             "JMComicDesktop");
         FrontendRoot = Path.Combine(ProjectRoot, "frontend");
         _configStore = new AppConfigStore(AppDataRoot);
+        _uiState = new UiStateStore(AppDataRoot);
         _client = client ?? new JmClient(AppDataRoot);
         _images = new ImageRepository(_client, AppDataRoot);
         _reader = new ReaderService(_client, _images, AppDataRoot);
@@ -211,6 +213,19 @@ public sealed class NativeBackendServer : IAsyncDisposable
         if (request.HttpMethod == "GET" && path == "/api/session")
         {
             await WriteJsonAsync(response, 200, new { authenticated = true, token_required = true }).ConfigureAwait(false);
+            return;
+        }
+
+        if (path == "/api/ui-state" && request.HttpMethod is "GET" or "PATCH")
+        {
+            response.Headers["Cache-Control"] = "no-store";
+            if (request.HttpMethod == "GET") await WriteJsonAsync(response, 200, _uiState.Read()).ConfigureAwait(false);
+            else
+            {
+                if (request.ContentLength64 is < 0 or > 4194304) throw new ArgumentException("界面状态请求过大");
+                _uiState.Merge(await ReadJsonAsync<Dictionary<string,string>>(request).ConfigureAwait(false) ?? throw new ArgumentException("缺少状态"));
+                await WriteJsonAsync(response, 200, new { ok = true }).ConfigureAwait(false);
+            }
             return;
         }
 

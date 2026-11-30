@@ -46,6 +46,11 @@ jobs:
         shell: pwsh
         run: dotnet run --project ./DesktopShell.csproj -c Release -p:SmokeTest=true -- --filename-selfcheck
 
+      - name: Check download integrity and native origin policy
+        if: matrix.rid == 'win-x64'
+        shell: pwsh
+        run: dotnet run --project ./DesktopShell.csproj -c Release -p:SmokeTest=true -- --download-regression
+
       - name: Upload publish output
         uses: actions/upload-artifact@v7.0.1
         with:

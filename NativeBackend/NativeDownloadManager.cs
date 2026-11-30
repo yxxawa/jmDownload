@@ -1,6 +1,5 @@
 using System.IO;
 using System.Net.Http;
-using System.Text.Json;
 using System.Threading.Channels;
 
 namespace DesktopShell.NativeBackend;
@@ -281,143 +280,169 @@ public sealed class NativeDownloadManager : IDisposable
         }
     }
 
-    private async Task<DownloadResult> DownloadOneAsync(DownloadJob job, CancellationToken cancellationToken)
+    private async Task<DownloadResult> DownloadOneAsync(DownloadJob job, CancellationToken token)
     {
-        var itemId = job.ItemId;
+        var id = job.ItemId;
         var settings = job.Settings;
-        StorageAccess.RequireWritableDirectory(settings.BaseDir, "下载目录");
-
-        var target = await ResolveDownloadTargetAsync(itemId, cancellationToken).ConfigureAwait(false);
+        var root = settings.BaseDir;
+        StorageAccess.RequireWritableDirectory(root, "下载目录");
+        var target = await ResolveDownloadTargetAsync(id, token).ConfigureAwait(false);
         var album = target.Album;
-        var title = ArtifactTools.SafeFilename(target.Title, target.Id, job.Settings.FilenameLang);
-        var downloadedTemp = false;
-        var convertedTemp = false;
-        string? tempImageSource = null;
-        string? tempRoot = null;
+        var title = ArtifactTools.SafeFilename(target.Title, target.Id, settings.FilenameLang);
+        var mode = settings.OutputFormat == "pdf" ? settings.PdfMode : settings.OutputFormat;
+        DownloadResult Result(string path, string message) => new($"{id} {message}：{path}", root, path, settings.OutputFormat);
 
-        if (settings.OutputFormat is "zip" or "pdf")
-        {
-            var existing = ArtifactTools.FindExistingArtifact(settings.BaseDir, title, "." + settings.OutputFormat, itemId);
-            if (existing is not null)
-            {
-                return new DownloadResult(
-                    $"{itemId} 已下载（{settings.OutputFormat.ToUpperInvariant()}：{existing}）",
-                    settings.BaseDir,
-                    existing,
-                    settings.OutputFormat);
-            }
-        }
+        if (mode != "images" && DownloadLibrary.ReadExport(root, id, mode, album) is { } existing)
+            return Result(existing[0], $"已验证 {existing.Count} 个输出文件");
 
-        var existingImages = ArtifactTools.FindImageSource(settings.BaseDir, title);
-        if (existingImages is not null && !File.Exists(Path.Combine(existingImages, ".jm-complete.json"))) existingImages = null;
-        string imageSource;
-
-        if (existingImages is not null)
-        {
-            imageSource = existingImages;
-        }
-        else if (settings.OutputFormat == "images"
-                 && TryFindConvertibleArtifact(settings.BaseDir, title, itemId, out var artifactForImages))
-        {
-            imageSource = Path.Combine(settings.BaseDir, title);
-            ConvertArtifactToImages(artifactForImages, imageSource);
-        }
-        else if (settings.OutputFormat == "zip"
-                 && ArtifactTools.FindExistingArtifact(settings.BaseDir, title, ".pdf", itemId) is { } pdfSource)
-        {
-            tempRoot = Path.Combine(settings.BaseDir, ".jmdownload_" + Guid.NewGuid().ToString("N"));
-            imageSource = Path.Combine(tempRoot, title);
-            ArtifactTools.ExtractPdfImages(pdfSource, imageSource);
-            convertedTemp = true;
-        }
-        else if (settings.OutputFormat == "pdf"
-                 && ArtifactTools.FindExistingArtifact(settings.BaseDir, title, ".zip", itemId) is { } zipSource)
-        {
-            tempRoot = Path.Combine(settings.BaseDir, ".jmdownload_" + Guid.NewGuid().ToString("N"));
-            imageSource = Path.Combine(tempRoot, title);
-            ArtifactTools.ExtractZipToImages(zipSource, imageSource);
-            convertedTemp = true;
-        }
-        else if (settings.OutputFormat == "images")
-        {
-            imageSource = await DownloadImagesAsync(
-                itemId,
-                album,
-                settings.BaseDir,
-                title,
-                target.PrefetchedPhotos,
-                settings,
-                cancellationToken).ConfigureAwait(false);
-        }
-        else
-        {
-            tempRoot = Path.Combine(settings.BaseDir, ".jmdownload_" + Guid.NewGuid().ToString("N"));
-            tempImageSource = tempRoot;
-            downloadedTemp = true;
-            imageSource = await DownloadImagesAsync(
-                itemId,
-                album,
-                tempRoot,
-                title,
-                target.PrefetchedPhotos,
-                settings,
-                cancellationToken).ConfigureAwait(false);
-        }
-
+        var local = DownloadLibrary.FindImages(root, id, album, title, token);
+        var stage = Path.Combine(root, ".jmdownload_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(stage);
         try
         {
-            if (settings.OutputFormat == "images")
+            string dir;
+            Dictionary<string,List<string>> pages;
+            if (local is { Complete: true })
             {
-                RegisterCompletedLocal(album, imageSource);
-                return new DownloadResult($"{itemId} 下载完成（路径：{imageSource}）", settings.BaseDir, imageSource, "images");
+                dir = local.Dir;
+                pages = local.Pages;
             }
-
-            if (settings.OutputFormat == "zip")
+            else
             {
-                var zipPath = ArtifactTools.UniqueFilePath(settings.BaseDir, title, ".zip");
-                ArtifactTools.MakeZip(imageSource, zipPath);
-                return new DownloadResult($"{itemId} 已导出 ZIP（路径：{zipPath}）", settings.BaseDir, zipPath, "zip");
-            }
-
-            if (settings.OutputFormat == "pdf")
-            {
-                var chapterDirs = ArtifactTools.GroupChapterDirectories(imageSource);
-                if (settings.PdfMode == "chapters" && chapterDirs.Count > 1)
+                string? Archive(string kind)
                 {
-                    var outputPaths = new List<string>();
-                    foreach (var chapterDir in chapterDirs)
-                    {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        var chapterName = Path.GetFileName(chapterDir);
-                        var chapterPdfPath = ArtifactTools.UniqueFilePath(settings.BaseDir, title + " - " + chapterName, ".pdf");
-                        ArtifactTools.MakePdf(chapterDir, chapterPdfPath);
-                        outputPaths.Add(chapterPdfPath);
-                    }
-
-                    return new DownloadResult($"{itemId} 已按章节导出 PDF（{outputPaths.Count} 个文件）", settings.BaseDir, outputPaths[0], "pdf");
+                    var known = DownloadLibrary.ReadExport(root, id, kind, album);
+                    if (known != null) return known[0];
+                    // A bare title in a shared folder cannot identify an album. Only
+                    // import legacy, unindexed archives from the album's own ID folder.
+                    if (!settings.ItemDirectory) return null;
+                    var legacy = ArtifactTools.FindExistingArtifact(root, title, kind == "zip" ? ".zip" : ".pdf", id);
+                    if (legacy != null) OutputPaths.CheckLink(legacy);
+                    return legacy;
                 }
-
-                var pdfPath = ArtifactTools.UniqueFilePath(settings.BaseDir, title, ".pdf");
-                ArtifactTools.MakePdf(imageSource, pdfPath);
-                return new DownloadResult($"{itemId} 已导出 PDF（路径：{pdfPath}）", settings.BaseDir, pdfPath, "pdf");
+                var archive = local != null && mode == "images" ? null : Archive("zip") ?? Archive("merged");
+                var stagedImages = Path.Combine(stage, "pages");
+                var imported = archive == null ? null : await ImportPagesAsync(archive, stagedImages, album, target, settings, token).ConfigureAwait(false);
+                if (imported != null)
+                {
+                    dir = stagedImages; pages = imported;
+                    DownloadLibrary.Mark(dir, id, pages);
+                }
+                else
+                {
+                    // Repair only a directory whose manifest matched this item. A
+                    // fresh or unowned directory is never modified or adopted.
+                    var repair = mode == "images" ? local?.Dir : null;
+                    dir = await DownloadImagesAsync(id, album, repair == null ? stage : root,
+                        repair == null ? "download" : Path.GetFileName(repair), target.PrefetchedPhotos, settings, token).ConfigureAwait(false);
+                    pages = DownloadLibrary.ReadWritten(dir);
+                }
+                if (mode == "images" && (local == null || dir != local.Dir))
+                {
+                    token.ThrowIfCancellationRequested();
+                    var published = DownloadLibrary.Publish(dir, root, title);
+                    pages = pages.ToDictionary(p => p.Key, p => p.Value.Select(f => Path.Combine(published, Path.GetRelativePath(dir, f))).ToList());
+                    dir = published;
+                }
             }
-
-            throw new InvalidOperationException("不支持的输出格式: " + settings.OutputFormat);
-        }
-        finally
-        {
-            if ((downloadedTemp || convertedTemp) && tempRoot is not null)
+            token.ThrowIfCancellationRequested();
+            if (mode == "images")
             {
-                ArtifactTools.DeleteDirectoryIfChild(settings.BaseDir, tempRoot);
+                _readerStore?.RegisterLocal(album, pages);
+                return Result(dir, "图片下载完成");
+            }
+
+            var ordered = album.Chapters.OrderBy(c => c.Sort).SelectMany(c => pages[c.Id]).ToList();
+            var exports = new List<(string Temp, string Name, string Ext)>();
+            if (mode == "zip")
+            {
+                var temp = Path.Combine(stage, "out.zip");
+                ArtifactTools.MakeZip(dir, temp, ordered);
+                exports.Add((temp, title, ".zip"));
+            }
+            else if (mode == "merged" || (mode == "chapters" && album.Chapters.Count == 1))
+            {
+                var temp = Path.Combine(stage, "out.pdf");
+                ArtifactTools.MakePdfFromImages(ordered, temp);
+                exports.Add((temp, title, ".pdf"));
+            }
+            else if (mode == "chapters")
+            {
+                foreach (var chapter in album.Chapters.OrderBy(c => c.Sort))
+                {
+                    token.ThrowIfCancellationRequested();
+                    var temp = Path.Combine(stage, $"{exports.Count}.pdf");
+                    ArtifactTools.MakePdfFromImages(pages[chapter.Id], temp);
+                    exports.Add((temp, title + " - " + ChapterName(chapter, settings), ".pdf"));
+                }
+            }
+            else throw new ArgumentException("不支持的格式: " + mode);
+
+            token.ThrowIfCancellationRequested();
+            var outputs = exports.Select(e => DownloadLibrary.Publish(e.Temp, root, e.Name, e.Ext)).ToList();
+            DownloadLibrary.RecordExport(root, id, mode, album, outputs);
+            return Result(outputs[0], $"已导出 {outputs.Count} 个文件");
+        }
+        finally { ArtifactTools.DeleteDirectoryIfChild(root, stage); }
+    }
+
+    private static string ChapterName(ChapterDto c, DownloadSettings settings) =>
+        ArtifactTools.SafeFilename($"{c.Sort:D3} {c.Title}", c.Id, settings.FilenameLang);
+
+    // Only map an archive when every chapter's metadata agrees with the page count.
+    // ZIP chapter directories must match the chapter; merged PDFs use ordered pages.
+    private async Task<Dictionary<string,List<string>>?> ImportPagesAsync(string archive, string staged, AlbumDetailDto album,
+        DownloadTarget target, DownloadSettings settings, CancellationToken token)
+    {
+        bool zip = Path.GetExtension(archive).Equals(".zip", StringComparison.OrdinalIgnoreCase);
+        var extracted = Path.Combine(Path.GetDirectoryName(staged)!, "extracted");
+        try
+        {
+            if (zip) ArtifactTools.ExtractZipToImages(archive, extracted);
+            else ArtifactTools.ExtractPdfImages(archive, extracted);
+        }
+        catch (InvalidDataException) { return null; }
+        catch (InvalidOperationException) { return null; }
+        var all = ArtifactTools.EnumerateImages(extracted);
+        var pages = new Dictionary<string,List<string>>();
+        int offset = 0;
+        foreach (var chapter in album.Chapters.OrderBy(c => c.Sort))
+        {
+            token.ThrowIfCancellationRequested();
+            var photo = target.PrefetchedPhotos.GetValueOrDefault(chapter.Id) ??
+                await _client.GetPhotoDetailAsync(chapter.Id, album, true, token).ConfigureAwait(false);
+            int count = photo.Images.Count;
+            var group = zip && album.Chapters.Count > 1
+                ? ArtifactTools.EnumerateDirectImages(Path.Combine(extracted, ChapterName(chapter, settings)))
+                : all.Skip(offset).Take(count).ToList();
+            if (count <= 0 || group.Count != count || group.Any(f => !JmImageDecoder.IsUsableImage(f))) return null;
+            pages.Add(chapter.Id, group);
+            offset += count;
+        }
+        if (offset != all.Count) return null;
+        // Rebuild the canonical layout from the verified map. In particular a
+        // merged PDF extracts flat, but a later ZIP must retain chapter boundaries.
+        foreach (var chapter in album.Chapters)
+        {
+            var dir = album.Chapters.Count == 1 ? staged : Path.Combine(staged, ChapterName(chapter, settings));
+            Directory.CreateDirectory(dir);
+            var group = pages[chapter.Id];
+            for (int i = 0; i < group.Count; i++)
+            {
+                token.ThrowIfCancellationRequested();
+                var dest = Path.Combine(dir, $"{i + 1:D5}" + Path.GetExtension(group[i]).ToLowerInvariant());
+                File.Move(group[i], dest);
+                group[i] = dest;
             }
         }
+        return pages;
     }
 
     private async Task<string> DownloadImagesAsync(
         string itemId, AlbumDetailDto album, string outputRoot, string title,
         IReadOnlyDictionary<string, PhotoDetailDto> prefetchedPhotos, DownloadSettings settings, CancellationToken cancellationToken)
     {
-        var albumDir = Path.Combine(outputRoot, title);
+        var albumDir = OutputPaths.Child(outputRoot, title);
         Directory.CreateDirectory(albumDir);
         var channel = Channel.CreateBounded<(PhotoDetailDto Photo, int Index, string Dir, string Title)>(new BoundedChannelOptions(Math.Clamp(settings.ImageThreads * 2, 2, 40)) { FullMode = BoundedChannelFullMode.Wait });
         using var pipeline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -440,7 +465,7 @@ public sealed class NativeDownloadManager : IDisposable
                 if (!prefetchedPhotos.TryGetValue(chapter.Id, out var photo)) photo = await _client.GetPhotoDetailAsync(chapter.Id, album, true, ct).ConfigureAwait(false);
                 if (photo.Images.Count == 0) throw new IOException("章节图片列表为空: " + chapter.Title);
                 Interlocked.Add(ref total, photo.Images.Count);
-                var dir = album.Chapters.Count > 1 ? Path.Combine(albumDir, ArtifactTools.SafeFilename($"{chapter.Sort:D3} {chapter.Title}", chapter.Id, settings.FilenameLang)) : albumDir;
+                var dir = album.Chapters.Count > 1 ? OutputPaths.Child(albumDir, ChapterName(chapter, settings)) : albumDir;
                 Directory.CreateDirectory(dir);
                 lock (localPages) localPages[chapter.Id] = Enumerable.Range(0, photo.Images.Count).Select(i => Path.Combine(dir, (i + 1).ToString("D5") + ImageRepository.OutputSuffix(photo, i, settings.ImageSuffix))).ToList();
                 SetProgress(itemId, Volatile.Read(ref done), Volatile.Read(ref total), chapter.Title, $"已解析章节，开始取图: {chapter.Title}", "photo_start");
@@ -455,10 +480,7 @@ public sealed class NativeDownloadManager : IDisposable
         if (failure is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
         cancellationToken.ThrowIfCancellationRequested();
         if (done == 0 || done != total) throw new IOException("图片下载不完整");
-        var marker = Path.Combine(albumDir, ".jm-complete.json");
-        var tmp = marker + ".tmp";
-        await File.WriteAllTextAsync(tmp, JsonSerializer.Serialize(localPages, NativeJson.JsonOptions), cancellationToken).ConfigureAwait(false);
-        File.Move(tmp, marker, true);
+        DownloadLibrary.Mark(albumDir, itemId, localPages);
         SetProgress(itemId, done, total, album.Title, $"图片下载完成 {done}/{total}", "album_done");
         return albumDir;
 
@@ -478,23 +500,10 @@ public sealed class NativeDownloadManager : IDisposable
     }
     private async Task DownloadImageWithFallbackAsync(PhotoDetailDto photo, int index, string dir, DownloadSettings settings, CancellationToken token)
     {
-        var destination = Path.Combine(dir, (index + 1).ToString("D5") + ImageRepository.OutputSuffix(photo, index, settings.ImageSuffix));
+        var destination = OutputPaths.Child(dir, (index + 1).ToString("D5") + ImageRepository.OutputSuffix(photo, index, settings.ImageSuffix));
         if (File.Exists(destination) && JmImageDecoder.IsUsableImage(destination)) return;
         var cached = await _images.GetFileAsync(photo, index, settings.ImageSuffix, 2, token).ConfigureAwait(false);
         await _images.CopyToAsync(cached, destination, token).ConfigureAwait(false);
-    }
-    private void RegisterCompletedLocal(AlbumDetailDto album, string dir)
-    {
-        if (_readerStore is null) return;
-        try
-        {
-            var file = Path.Combine(dir, ".jm-complete.json");
-            var pages = JsonSerializer.Deserialize<Dictionary<string, List<string>>>(File.ReadAllText(file), NativeJson.JsonOptions);
-            var prefix = Path.GetFullPath(dir).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-            if (pages is null || !album.Chapters.All(c => pages.TryGetValue(c.Id, out var paths) && paths.Count > 0 && paths.All(path => Path.GetFullPath(path).StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && File.Exists(path)))) return;
-            _readerStore.RegisterLocal(album, pages);
-        }
-        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { }
     }
     private void SetProgress(string itemId, int progress, int total, string detail, string message, string stage)
     {
@@ -619,42 +628,5 @@ public sealed class NativeDownloadManager : IDisposable
 
         var albumDetail = await _client.GetAlbumDetailAsync(itemId, cancellationToken).ConfigureAwait(false);
         return new DownloadTarget(albumDetail.Id, albumDetail.Title, albumDetail, new Dictionary<string, PhotoDetailDto>());
-    }
-
-    private static bool TryFindConvertibleArtifact(string outputDir, string title, string itemId, out string artifactPath)
-    {
-        artifactPath = ArtifactTools.FindExistingArtifact(outputDir, title, ".zip", itemId)
-                       ?? ArtifactTools.FindExistingArtifact(outputDir, title, ".pdf", itemId)
-                       ?? string.Empty;
-        return artifactPath.Length > 0;
-    }
-
-    private static void ConvertArtifactToImages(string artifactPath, string imageOutputDir)
-    {
-        if (Directory.Exists(imageOutputDir) && ArtifactTools.EnumerateImages(imageOutputDir).Count > 0)
-        {
-            return;
-        }
-
-        if (Directory.Exists(imageOutputDir))
-        {
-            Directory.Delete(imageOutputDir, recursive: true);
-        }
-
-        Directory.CreateDirectory(imageOutputDir);
-        var suffix = Path.GetExtension(artifactPath).ToLowerInvariant();
-        if (suffix == ".zip")
-        {
-            ArtifactTools.ExtractZipToImages(artifactPath, imageOutputDir);
-            return;
-        }
-
-        if (suffix == ".pdf")
-        {
-            ArtifactTools.ExtractPdfImages(artifactPath, imageOutputDir);
-            return;
-        }
-
-        throw new InvalidOperationException("不支持转换为图片目录的文件: " + artifactPath);
     }
 }

@@ -1,4 +1,4 @@
-(() => {
+(async () => {
   'use strict';
 
   /* ───────────────────────── 基础工具 ───────────────────────── */
@@ -35,15 +35,7 @@
     }
   };
 
-  const store = {
-    get(key, fallback) {
-      try { const value = localStorage.getItem(key); return value == null ? fallback : JSON.parse(value); }
-      catch { return fallback; }
-    },
-    set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { } },
-    raw(key, fallback) { try { const v = localStorage.getItem(key); return v == null ? fallback : v; } catch { return fallback; } },
-    setRaw(key, value) { try { localStorage.setItem(key, value); } catch { } }
-  };
+  const store = await window.openJmUiStore();
 
   const demoMode = new URLSearchParams(location.search).has('demo');
   const platform = window.__JMDOWNLOAD_PLATFORM__ || 'web';
@@ -112,10 +104,10 @@
   /* ───────────────────────── 连接配置 ───────────────────────── */
 
   const conn = {
-    base: store.raw('jm-mobile-base', '') || '',
+    base: android ? '' : store.raw('jm-mobile-base', '') || '',
     /* 应用外壳会把本地服务的令牌注入到 __JMDOWNLOAD_TOKEN__；
        浏览器里没有这个变量，就用手动填写的连接设置。 */
-    token: store.raw('jm-mobile-token', '') || window.__JMDOWNLOAD_TOKEN__ || ''
+    token: android ? window.__JMDOWNLOAD_TOKEN__ || '' : store.raw('jm-mobile-token', '') || window.__JMDOWNLOAD_TOKEN__ || ''
   };
 
   const apiUrl = path => (conn.base ? conn.base.replace(/\/+$/, '') : '') + path;

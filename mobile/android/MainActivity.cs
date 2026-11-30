@@ -512,21 +512,26 @@ public class MainActivity : Activity
 
         public LocalWebViewClient(MainActivity activity) => _activity = activity;
 
+        private static bool IsShell(string? url) =>
+            System.Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == "http" &&
+            uri.Host == "127.0.0.1" && uri.Port == BackendHost.Port && uri.UserInfo.Length == 0 &&
+            uri.AbsolutePath is "/" or "/index.html";
+
         public override bool ShouldOverrideUrlLoading(WebView? view, IWebResourceRequest? request)
         {
             var url = request?.Url?.ToString() ?? string.Empty;
             if (url.StartsWith("jmd://", StringComparison.Ordinal))
             {
-                _activity.HandleNativeAction(url);
+                if (request?.IsForMainFrame == true && IsShell(view?.Url)) _activity.HandleNativeAction(url);
                 return true;
             }
-            return false;
+            return request?.IsForMainFrame != true || !IsShell(url);
         }
 
         public override WebResourceResponse? ShouldInterceptRequest(WebView? view, IWebResourceRequest? request)
         {
             var uri = request?.Url;
-            if (uri is null || uri.Scheme != "http" || uri.Host != "127.0.0.1") return null;
+            if (request?.IsForMainFrame != true || uri == null || !IsShell(uri.ToString())) return null;
             var path = uri.Path ?? "/";
             if (path != "/" && path != "/index.html") return null;
             try

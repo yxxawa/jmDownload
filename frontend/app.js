@@ -1,4 +1,4 @@
-(() => {
+(async () => {
   'use strict';
 
   const $ = (selector, root = document) => root.querySelector(selector);
@@ -6,13 +6,7 @@
   const token = window.__JMDOWNLOAD_TOKEN__ || '';
   const desktopMode = !!window.__JMDOWNLOAD_DESKTOP__;
   const demoMode = new URLSearchParams(location.search).has('demo');
-  const store = {
-    get(key, fallback) {
-      try { const value = localStorage.getItem(key); return value == null ? fallback : JSON.parse(value); }
-      catch { return fallback; }
-    },
-    set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} }
-  };
+  const store = await window.openJmUiStore();
 
   const defaultConfig = {
     base_dir: 'C:\\JMDownLoad', image_format: '.png', output_format: 'images', pdf_mode: 'merged',

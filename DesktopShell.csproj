@@ -37,7 +37,7 @@
   </PropertyGroup>
 
   <ItemGroup Condition="'$(SmokeTest)' != 'true'">
-    <Compile Remove="NativeBackendSmoke.cs" />
+    <Compile Remove="NativeBackendSmoke.cs;DownloadRegression.cs" />
   </ItemGroup>
 
   <!--
