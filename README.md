@@ -39,13 +39,13 @@
 
 ## 下载正式版
 
-当前发布：**20261021**，Windows **1.1.4**，Android **1.3.5**（versionCode 10）。完整说明见 [Release](https://github.com/yxxawa/jmDownload/releases/tag/20261021)。
+当前发布：**20261201**，Windows **1.1.5**，Android **1.3.6**（versionCode 11）。完整说明见 [Release](https://github.com/yxxawa/jmDownload/releases/tag/20261201)。
 
 | 设备 | 安装包 | 大小 |
 | --- | --- | --- |
-| 常见 Intel / AMD Windows 电脑 | [JMDownload-win-x64.exe](https://github.com/yxxawa/jmDownload/releases/download/20261021/JMDownload-win-x64.exe) | 64.0 MiB |
-| Windows on ARM64 | [JMDownload-win-arm64.exe](https://github.com/yxxawa/jmDownload/releases/download/20261021/JMDownload-win-arm64.exe) | 60.2 MiB |
-| 常见 64 位安卓手机，推荐 | [JMDownload-android-arm64.apk](https://github.com/yxxawa/jmDownload/releases/download/20261021/JMDownload-android-arm64.apk) | 22.3 MiB |
+| 常见 Intel / AMD Windows 电脑 | [JMDownload-win-x64.exe](https://github.com/yxxawa/jmDownload/releases/download/20261201/JMDownload-win-x64.exe) | 64.0 MiB |
+| Windows on ARM64 | [JMDownload-win-arm64.exe](https://github.com/yxxawa/jmDownload/releases/download/20261201/JMDownload-win-arm64.exe) | 60.2 MiB |
+| 常见 64 位安卓手机，推荐 | [JMDownload-android-arm64.apk](https://github.com/yxxawa/jmDownload/releases/download/20261201/JMDownload-android-arm64.apk) | 22.3 MiB |
 
 Windows 为自包含单文件程序，保留 .NET、WPF、WebView2 桥接和图片处理依赖；系统仍需已安装 WebView2 Runtime。安卓只发布 ARM64 包，沿用原包名和签名，可覆盖更新并保留数据。
 

@@ -55,8 +55,8 @@
                         <Image Source="assets/desktop-brand/avatar.png" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
                     </Border>
                     <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="JM Download" FontSize="23" FontWeight="SemiBold" Foreground="{DynamicResource StartupPrimaryText}"/>
-                        <TextBlock Text="把喜欢的故事，留在身边。" FontSize="11" Margin="0,5,0,0" Foreground="{DynamicResource StartupSecondaryText}"/>
+                        <TextBlock Text="JM Download" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource StartupPrimaryText}"/>
+                        <TextBlock Text="把喜欢的故事，留在身边。" FontSize="12" Margin="0,5,0,0" Foreground="{DynamicResource StartupSecondaryText}"/>
                     </StackPanel>
                 </StackPanel>
                 <Grid Grid.Row="2" Width="110" Height="3" Margin="0,28,0,20" ClipToBounds="True">
@@ -78,9 +78,9 @@
                     </Border>
                 </Grid>
                 <StackPanel Grid.Row="3" HorizontalAlignment="Center" MaxWidth="400">
-                    <TextBlock x:Name="StatusText" Text="正在准备你的阅读空间…" FontSize="12"
+                    <TextBlock x:Name="StatusText" Text="正在准备你的阅读空间…" FontSize="13"
                                TextAlignment="Center" Foreground="{DynamicResource StartupSecondaryText}" TextWrapping="Wrap"/>
-                    <TextBlock x:Name="DetailText" Margin="0,8,0,0" MaxHeight="70" FontSize="10" LineHeight="17"
+                    <TextBlock x:Name="DetailText" Margin="0,8,0,0" MaxHeight="70" FontSize="11.5" LineHeight="19"
                                TextAlignment="Center" Foreground="{DynamicResource StartupSecondaryText}" TextWrapping="Wrap"/>
                 </StackPanel>
                 <Button Grid.Row="4" x:Name="RetryButton" Content="重新打开" HorizontalAlignment="Center"

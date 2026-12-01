@@ -10,8 +10,8 @@
     <AssemblyName>JmDownload</AssemblyName>
 
     <ApplicationId>com.jmd.mobile</ApplicationId>
-    <ApplicationVersion>10</ApplicationVersion>
-    <ApplicationDisplayVersion>1.3.5</ApplicationDisplayVersion>
+    <ApplicationVersion>11</ApplicationVersion>
+    <ApplicationDisplayVersion>1.3.6</ApplicationDisplayVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
 
     <AndroidUseAapt2>true</AndroidUseAapt2>

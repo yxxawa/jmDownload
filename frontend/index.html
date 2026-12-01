@@ -90,8 +90,8 @@
           <svg><use href="#i-settings"/></svg><span>偏好设置</span>
         </button>
         <button class="nav-item" id="themeToggle" aria-label="切换主题" title="切换主题">
-          <svg class="theme-icon-light"><use href="#i-sun"/></svg>
-          <svg class="theme-icon-dark"><use href="#i-moon"/></svg>
+          <svg class="theme-icon-light"><use href="#i-moon"/></svg>
+          <svg class="theme-icon-dark"><use href="#i-sun"/></svg>
           <span id="themeLabel">深色模式</span>
         </button>
       </div>
@@ -150,10 +150,10 @@
             <p id="contentSubtitle">看看最近大家都在下载什么</p>
           </div>
           <div class="toolbar-actions">
-            <div class="ranking-tabs" id="rankingTabs" role="tablist">
-              <button class="is-active" data-rank="day">今日</button>
-              <button data-rank="week">本周</button>
-              <button data-rank="month">本月</button>
+            <div class="ranking-tabs" id="rankingTabs" role="tablist" aria-label="热门榜单周期">
+              <button class="is-active" role="tab" aria-selected="true" data-rank="day">今日</button>
+              <button role="tab" aria-selected="false" data-rank="week">本周</button>
+              <button role="tab" aria-selected="false" data-rank="month">本月</button>
             </div>
             <div class="layout-toggle" id="layoutPicker" role="group" aria-label="结果布局">
               <button class="is-active" type="button" data-layout="grid" aria-label="网格视图" aria-pressed="true" title="网格视图"><svg><use href="#i-grid"/></svg></button>
@@ -171,7 +171,7 @@
       </section>
 
       <section class="view" id="view-shelf">
-        <header class="page-header compact-header"><div><h1>书架</h1><p>续读、书签和已完成的本地作品。</p></div><button class="icon-button" id="shelfRefresh" title="刷新书架" aria-label="刷新书架"><svg><use href="#i-refresh"/></svg></button></header>
+        <header class="page-header compact-header"><div><span class="page-overline">书架 / LIBRARY</span><h1>我的书架</h1><p>续读、书签和已完成的本地作品。</p></div><button class="icon-button" id="shelfRefresh" title="刷新书架" aria-label="刷新书架"><svg><use href="#i-refresh"/></svg></button></header>
         <div class="shelf-toolbar" id="shelfFilters" role="group" aria-label="书架分类"><button class="is-active" data-shelf-filter="recent">最近阅读</button><button data-shelf-filter="favorite">收藏</button><button data-shelf-filter="bookmarks">书签</button><button data-shelf-filter="local">本地作品</button><span id="shelfCount"></span></div>
         <div id="shelfList" class="shelf-list" aria-live="polite"></div>
       </section>
@@ -179,6 +179,7 @@
       <section class="view" id="view-queue">
         <header class="page-header compact-header">
           <div>
+            <span class="page-overline">队列 / DOWNLOADS</span>
             <h1>下载任务</h1>
             <p>查看下载进度、调整队列和处理异常。</p>
           </div>
@@ -210,6 +211,7 @@
       <section class="view" id="view-history">
         <header class="page-header compact-header">
           <div>
+            <span class="page-overline">记录 / HISTORY</span>
             <h1>下载记录</h1>
             <p>本机下载记录与保存位置。</p>
           </div>
@@ -285,7 +287,7 @@
         <select id="readerMode" aria-label="阅读方式" title="阅读方式"><option value="vertical">竖向</option><option value="single">单页</option><option value="spread">双页</option></select>
         <select id="readerFit" aria-label="页面适应方式" title="页面适应方式"><option value="comfortable">舒适宽度</option><option value="width">适应宽度</option><option value="height">适应高度</option><option value="original">原始大小</option></select>
         <button id="readerBookmarkButton" class="reader-icon" title="添加书签 (B)" aria-label="添加书签"><svg><use href="#i-bookmark"/></svg></button>
-        <button id="readerThemeButton" class="reader-icon" title="切换明暗" aria-label="切换明暗"><svg><use href="#i-moon"/></svg></button>
+        <button id="readerThemeButton" class="reader-icon" title="切换明暗" aria-label="切换明暗"><svg class="theme-icon-light"><use href="#i-moon"/></svg><svg class="theme-icon-dark"><use href="#i-sun"/></svg></button>
         <button id="readerOptionsButton" class="reader-icon" title="阅读设置" aria-label="阅读设置"><svg><use href="#i-settings"/></svg></button>
         <button id="readerFocusButton" class="reader-icon" title="专注模式 (Tab)" aria-label="专注模式"><svg><use href="#i-focus"/></svg></button>
         <button id="readerFullscreenButton" class="reader-icon" title="全屏 (F11)" aria-label="全屏"><svg><use href="#i-fullscreen"/></svg></button>
@@ -319,12 +321,12 @@
   <div class="modal-backdrop" id="modalBackdrop" hidden></div>
 
   <section class="modal detail-modal" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="detailTitle" hidden>
-    <button class="modal-close" data-close-modal><svg><use href="#i-x"/></svg></button>
+    <button class="modal-close" data-close-modal aria-label="关闭" title="关闭"><svg><use href="#i-x"/></svg></button>
     <div id="detailContent"></div>
   </section>
 
   <section class="modal batch-modal" id="batchModal" role="dialog" aria-modal="true" aria-labelledby="batchTitle" hidden>
-    <button class="modal-close" data-close-modal><svg><use href="#i-x"/></svg></button>
+    <button class="modal-close" data-close-modal aria-label="关闭" title="关闭"><svg><use href="#i-x"/></svg></button>
     <div class="modal-heading"><span class="modal-icon"><svg><use href="#i-copy"/></svg></span><div><h2 id="batchTitle">批量添加 ID</h2><p>支持空格、逗号、换行，也可以直接粘贴链接。</p></div></div>
     <textarea id="batchTextarea" placeholder="例如：&#10;123456&#10;JM654321&#10;https://example.com/album/778899"></textarea>
     <div class="batch-preview" id="batchPreview"><span>等待输入</span><strong>0 个有效 ID</strong></div>
@@ -332,7 +334,7 @@
   </section>
 
   <section class="modal settings-modal" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
-    <button class="modal-close" data-close-modal><svg><use href="#i-x"/></svg></button>
+    <button class="modal-close" data-close-modal aria-label="关闭" title="关闭"><svg><use href="#i-x"/></svg></button>
     <div class="modal-heading"><span class="modal-icon"><svg><use href="#i-settings"/></svg></span><div><h2 id="settingsTitle">偏好设置</h2><p>调整外观和文件命名方式，修改会自动保存。</p></div></div>
     <div class="preferences-grid">
       <div class="preference-row"><div><strong>界面主题</strong><p>跟随系统或固定明暗主题</p></div><select id="themeSelect"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></div>
@@ -340,7 +342,7 @@
       <div class="preference-row"><div><strong>文件名语言</strong><p>影响保存后的目录和文件名称</p></div><select id="filenameLangInput"><option value="traditional">繁体中文</option><option value="simplified">简体中文</option></select></div>
       <div class="preference-row"><div><strong>章节并发</strong><p>单个作品内同时处理的章节数</p></div><select id="photoThreadsInput"><option value="1">1（稳定）</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5（更快）</option></select></div>
     </div>
-    <div class="app-version"><img src="brand/brand-avatar.webp" width="32" height="32" alt="" /><span>JM Download <b>1.1.4</b><small>把喜欢的故事，留在身边。</small></span></div>
+    <div class="app-version"><img src="brand/brand-avatar.webp" width="32" height="32" alt="" /><span>JM Download <b>1.1.5</b><small>把喜欢的故事，留在身边。</small></span></div>
     <div class="modal-note"><svg><use href="#i-info"/></svg><p>较高并发会占用更多网络和磁盘资源。默认配置更适合长时间批量下载。</p></div>
     <div class="modal-actions"><span class="save-state"><span></span>自动保存已开启</span><button class="primary-button" data-close-modal>完成</button></div>
   </section>

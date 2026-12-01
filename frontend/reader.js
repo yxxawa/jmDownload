@@ -119,7 +119,9 @@
     if (pageState?.status === 'ready') {
       if (slot.querySelector('img')?.src === pageState.url) return;
       slot.innerHTML = `<img alt="第 ${index+1} 页" decoding="async">`;
-      slot.querySelector('img').src = pageState.url;
+      const img = slot.querySelector('img');
+      img.src = pageState.url;
+      requestAnimationFrame(() => img.classList.add('is-loaded'));
     } else if (pageState?.status === 'error') {
       slot.innerHTML = `<div class="reader-placeholder"><span>第 ${index+1} 页加载失败</span><small>${esc(pageState.error)}</small><button class="reader-retry" data-retry-page="${index}">重试这一页</button></div>`;
     } else {

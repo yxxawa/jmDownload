@@ -801,7 +801,7 @@
     const selected = state.selected.has(String(item.id));
     const src = coverUrl(item.id);
     const eager = index < 10;
-    return `<article class="album-card" data-id="${escapeHtml(item.id)}" style="animation-delay:${Math.min(index, 6) * 16}ms">
+    return `<article class="album-card ${selected ? 'is-selected' : ''}" data-id="${escapeHtml(item.id)}" style="animation-delay:${Math.min(index, 6) * 18}ms">
       <div class="cover-wrap" data-detail="${escapeHtml(item.id)}" tabindex="0" aria-label="查看 ${escapeHtml(item.title || item.id)} 的详情">
         <span class="cover-placeholder">J</span>
         ${src ? `<img class="album-cover" src="${src}" alt="" loading="${eager ? 'eager' : 'lazy'}" fetchpriority="${index < 6 ? 'high' : 'auto'}" decoding="async">` : ''}
@@ -811,7 +811,7 @@
       </div>
       <div class="card-body">
         <h3 class="card-title" data-detail="${escapeHtml(item.id)}">${escapeHtml(item.title || `作品 ${item.id}`)}</h3>
-        <div class="card-meta"><span>${item.rank ? `榜单第 ${item.rank} 名` : '搜索结果'}</span><button class="card-add ${selected ? 'is-on' : ''}" data-toggle-select="${escapeHtml(item.id)}">${selected ? '已加入' : '加入清单'}</button></div>
+        <div class="card-meta"><span>${item.rank ? `榜单第 ${item.rank} 名` : '搜索结果'}</span><button type="button" class="card-read" data-quick-read="${escapeHtml(item.id)}" aria-label="开始阅读 ${escapeHtml(item.title || item.id)}">${icon('book')}阅读</button></div>
       </div>
     </article>`;
   }
@@ -845,17 +845,13 @@
       if (targetId != null && card.dataset.id !== targetId) return;
       const selected = state.selected.has(String(card.dataset.id));
       const marker = selected ? '1' : '0';
+      card.classList.toggle('is-selected', selected);
       const selectButton = $('.card-select', card);
       if (selectButton && selectButton.dataset.selected !== marker) {
         selectButton.dataset.selected = marker;
         selectButton.classList.toggle('is-selected', selected);
         selectButton.setAttribute('aria-label', `${selected ? '移出' : '加入'}下载清单`);
         selectButton.innerHTML = icon(selected ? 'check' : 'plus');
-      }
-      const addButton = $('.card-add', card);
-      if (addButton) {
-        setText(addButton, selected ? '已加入' : '加入清单');
-        addButton.classList.toggle('is-on', selected);
       }
     });
   }
@@ -1906,6 +1902,8 @@
       if (premiumState.longPressAt > 0 && performance.now() - premiumState.longPressAt < 800) { event.preventDefault(); return; }
       const toggle = event.target.closest('[data-toggle-select]');
       if (toggle) { event.stopPropagation(); toggleSelected(toggle.dataset.toggleSelect); return; }
+      const quickRead = event.target.closest('[data-quick-read]');
+      if (quickRead) { event.stopPropagation(); window.JMReader.open(quickRead.dataset.quickRead); return; }
       const detail = event.target.closest('[data-detail]');
       if (detail) showDetail(detail.dataset.detail);
     });

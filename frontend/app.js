@@ -165,13 +165,42 @@
     applyTheme(isDark ? 'light' : 'dark');
   }
 
+  const reducedMotion = () => document.documentElement.dataset.motion === 'reduced' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const bumpBadge = selector => {
+    if (reducedMotion()) return;
+    const node = $(selector);
+    if (!node) return;
+    node.classList.remove('is-bumped');
+    void node.offsetWidth;
+    node.classList.add('is-bumped');
+  };
+
   function toast(title, message = '', type = 'success', duration = 3200) {
     const node = document.createElement('div');
     node.className = `toast ${type}`;
+    node.title = '点击关闭';
     node.innerHTML = `<span class="toast-icon">${icon(type === 'error' ? 'x' : type === 'warning' ? 'info' : 'check')}</span><div><strong>${escapeHtml(title)}</strong>${message ? `<p>${escapeHtml(message)}</p>` : ''}</div>`;
     $('#toastRegion').append(node);
-    const remove = () => { node.classList.add('is-leaving'); setTimeout(() => node.remove(), 210); };
-    setTimeout(remove, duration);
+    let closed = false, timer = 0;
+    const remove = () => {
+      if (closed) return;
+      closed = true;
+      clearTimeout(timer);
+      if (reducedMotion()) { node.remove(); return; }
+      node.classList.add('is-leaving');
+      setTimeout(() => node.remove(), 190);
+    };
+    const arm = () => { clearTimeout(timer); timer = setTimeout(remove, duration); };
+    node.addEventListener('mouseenter', () => clearTimeout(timer));
+    node.addEventListener('mouseleave', arm);
+    node.addEventListener('click', remove);
+    arm();
+  }
+
+  let modalCloseTimer = 0, modalTrigger = null;
+  function modalFocusables(modal) {
+    return [...modal.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])')]
+      .filter(el => el.offsetParent !== null);
   }
 
   function showView(view) {
@@ -182,29 +211,103 @@
       if (active) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
     });
     $$('.view').forEach(node => node.classList.toggle('is-active', node.id === `view-${view}`));
-    $('.main-content').scrollTo({ top: 0, behavior: 'smooth' });
+    $('.main-content').scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
     if (view === 'queue') { renderSnapshot(state.snapshot); renderLogs(); loadTasks(); }
     if (view === 'shelf') window.JMReader?.loadShelf();
     if (view === 'history') renderHistory();
+    requestAnimationFrame(refreshSlidingPills);
   }
 
   function openModal(modal) {
+    clearTimeout(modalCloseTimer);
     closePlanner();
-    $('#modalBackdrop').hidden = false;
+    if (!modalTrigger || !modalTrigger.isConnected) modalTrigger = document.activeElement;
+    const backdrop = $('#modalBackdrop');
+    backdrop.classList.remove('is-closing');
+    backdrop.hidden = false;
+    $$('.modal').forEach(node => {
+      if (node !== modal) { node.classList.remove('is-closing'); node.hidden = true; }
+    });
+    modal.classList.remove('is-closing');
     modal.hidden = false;
     setTimeout(() => (modal.querySelector('textarea, input, button') || modal).focus?.(), 30);
   }
 
   function closeModals() {
     state.detailSerial++; state.detailController?.abort();
-    $('#modalBackdrop').hidden = true;
-    $$('.modal').forEach(modal => modal.hidden = true);
+    clearTimeout(modalCloseTimer);
+    const visibleModals = $$('.modal:not([hidden])');
+    const backdrop = $('#modalBackdrop');
+    const restoreFocus = () => {
+      const target = modalTrigger;
+      modalTrigger = null;
+      if (target?.isConnected && target.offsetParent !== null) target.focus({ preventScroll: true });
+    };
+    const plannerOpen = matchMedia('(max-width: 1120px)').matches && $('#planner').classList.contains('is-open');
+    if (!visibleModals.length || reducedMotion()) {
+      visibleModals.forEach(modal => { modal.classList.remove('is-closing'); modal.hidden = true; });
+      if (!plannerOpen) { backdrop.classList.remove('is-closing'); backdrop.hidden = true; }
+      if (visibleModals.length) restoreFocus();
+      return;
+    }
+    visibleModals.forEach(modal => modal.classList.add('is-closing'));
+    if (!plannerOpen && !backdrop.hidden) backdrop.classList.add('is-closing');
+    modalCloseTimer = setTimeout(() => {
+      visibleModals.forEach(modal => { modal.classList.remove('is-closing'); modal.hidden = true; });
+      if (!plannerOpen) { backdrop.classList.remove('is-closing'); backdrop.hidden = true; }
+      restoreFocus();
+    }, 150);
+  }
+
+  const slidingPillUpdaters = [];
+  function attachSlidingPill(container, itemSelector = 'button') {
+    if (!container) return;
+    container.classList.add('has-sliding-pill');
+    const pill = document.createElement('i');
+    pill.className = 'sliding-pill';
+    pill.setAttribute('aria-hidden', 'true');
+    container.prepend(pill);
+    const sync = (instant = false) => {
+      const active = container.querySelector(`${itemSelector}.is-active`);
+      if (!active || active.offsetWidth === 0) {
+        if (container.classList.contains('is-pill-ready')) container.classList.remove('is-pill-ready');
+        return;
+      }
+      const wasReady = container.classList.contains('is-pill-ready');
+      if (instant || reducedMotion() || !wasReady) {
+        pill.style.transition = 'none';
+      }
+      pill.style.width = `${active.offsetWidth}px`;
+      pill.style.height = `${active.offsetHeight}px`;
+      pill.style.transform = `translate3d(${active.offsetLeft}px, ${active.offsetTop}px, 0)`;
+      if (!wasReady) {
+        void pill.offsetWidth;
+        container.classList.add('is-pill-ready');
+      }
+      if (pill.style.transition === 'none') {
+        requestAnimationFrame(() => { pill.style.transition = ''; });
+      }
+    };
+    const observer = new MutationObserver(mutations => {
+      if (mutations.some(m => m.target !== container && m.target !== pill)) sync(false);
+    });
+    observer.observe(container, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    if (window.ResizeObserver) new ResizeObserver(() => sync(true)).observe(container);
+    slidingPillUpdaters.push(sync);
+    requestAnimationFrame(() => sync(true));
+  }
+  function refreshSlidingPills() {
+    slidingPillUpdaters.forEach(sync => sync(true));
   }
 
   function openPlanner() {
     $('#planner').classList.add('is-open');
     $$('#plannerToggleTop, #floatingPlanButton').forEach(button => button.setAttribute('aria-expanded', 'true'));
-    if (matchMedia('(max-width: 1120px)').matches) $('#modalBackdrop').hidden = false;
+    if (matchMedia('(max-width: 1120px)').matches) {
+      $('#modalBackdrop').classList.remove('is-closing');
+      $('#modalBackdrop').hidden = false;
+    }
+    requestAnimationFrame(refreshSlidingPills);
   }
 
   function closePlanner() {
@@ -246,7 +349,7 @@
     state.mode='ranking'; state.rank=rank; state.page=1; state.query='';
     $('#searchControls').hidden=true; $('#contentTitle').textContent='热门榜单';
     $('#contentSubtitle').textContent=rank==='day'?'看看今天大家都在下载什么':rank==='week'?'一周内持续受到关注的作品':'这个月反复被收藏的作品';
-    $('#rankingTabs').hidden=false; $$('#rankingTabs button').forEach(b=>b.classList.toggle('is-active',b.dataset.rank===rank));
+    $('#rankingTabs').hidden=false; $$('#rankingTabs button').forEach(b=>{ const active=b.dataset.rank===rank; b.classList.toggle('is-active',active); b.setAttribute('aria-selected',String(active)); }); requestAnimationFrame(refreshSlidingPills);
     const cached=store.get(`jm-ranking-v3-${rank}`,null);
     const existing=previous.length?previous:(cached?.items||[]);
     state.hasNext=false;
@@ -269,7 +372,7 @@
     const current=beginResults(), requestedPage=append?state.page+1:1;
     state.mode='search';state.query=query;
     $('#contentTitle').textContent=`“${query}” 的搜索结果`;$('#contentSubtitle').textContent=searchSubtitle();
-    $('#rankingTabs').hidden=true;$('#searchControls').hidden=false;syncSearchControls();
+    $('#rankingTabs').hidden=true;$('#searchControls').hidden=false;syncSearchControls();requestAnimationFrame(refreshSlidingPills);
     if(!append&&!existing.length)showSkeletons(8);
     $('#loadMoreButton').disabled=true;rememberSearch(query);
     try {
@@ -299,6 +402,17 @@
     });
   }
 
+  function hydrateCovers(root) {
+    $$('img.album-cover', root).forEach(img => {
+      if (img.dataset.bound) return;
+      img.dataset.bound = '1';
+      const done = () => img.classList.add('is-loaded');
+      if (img.complete && img.naturalWidth) { done(); return; }
+      img.addEventListener('load', done, { once: true });
+      img.addEventListener('error', () => { img.style.display = 'none'; }, { once: true });
+    });
+  }
+
   function renderAlbums(items, append = false) {
     $('#resultState').hidden = true;
     $('#loadMoreWrap').hidden = !(state.mode === 'search' && state.hasNext);
@@ -307,22 +421,23 @@
       const selected = state.selected.has(String(item.id));
       const src = coverUrl(item.id);
       const eagerCover = index < 16;
-      return `<article class="album-card" data-id="${escapeHtml(item.id)}" style="animation-delay:${Math.min(index, 7) * 18}ms">
+      return `<article class="album-card ${selected ? 'is-selected' : ''}" data-id="${escapeHtml(item.id)}" style="animation-delay:${Math.min(index, 7) * 20}ms">
         <div class="cover-wrap" data-detail="${escapeHtml(item.id)}">
           <span class="cover-placeholder">J</span>
-          ${src ? `<img class="album-cover" src="${src}" alt="" loading="${eagerCover ? 'eager' : 'lazy'}" fetchpriority="${index < 8 ? 'high' : 'auto'}" decoding="async" onerror="this.style.display='none'">` : ''}
+          ${src ? `<img class="album-cover" src="${src}" alt="" loading="${eagerCover ? 'eager' : 'lazy'}" fetchpriority="${index < 8 ? 'high' : 'auto'}" decoding="async">` : ''}
           ${item.rank ? `<span class="rank-badge ${item.rank <= 3 ? 'top' : ''}">#${item.rank}</span>` : ''}
-          <button class="card-select ${selected ? 'is-selected' : ''}" data-toggle-select="${escapeHtml(item.id)}" data-selected="${selected ? '1' : '0'}" aria-label="${selected ? '移出' : '加入'}下载清单">${icon(selected ? 'check' : 'plus')}</button>
+          <button class="card-select ${selected ? 'is-selected' : ''}" data-toggle-select="${escapeHtml(item.id)}" data-selected="${selected ? '1' : '0'}" aria-label="${selected ? '移出' : '加入'}下载清单" title="${selected ? '移出下载清单' : '加入下载清单'}">${icon(selected ? 'check' : 'plus')}</button>
           <span class="cover-id">JM ${escapeHtml(item.id)}</span>
         </div>
         <div class="card-body">
           <h3 class="card-title" data-detail="${escapeHtml(item.id)}">${escapeHtml(item.title || `作品 ${item.id}`)}</h3>
-          <div class="card-meta"><span>${item.rank ? `榜单第 ${item.rank} 名` : '搜索结果'}</span><button class="card-add" data-toggle-select="${escapeHtml(item.id)}">${selected ? '已加入' : '加入清单'}</button></div>
+          <div class="card-meta"><span>${item.rank ? `榜单第 ${item.rank} 名` : '搜索结果'}</span><button type="button" class="card-read" data-quick-read="${escapeHtml(item.id)}" aria-label="开始阅读 ${escapeHtml(item.title || item.id)}">${icon('book')}阅读</button></div>
         </div>
       </article>`;
     }).join('');
     if (append) $('#albumGrid').insertAdjacentHTML('beforeend', markup);
     else $('#albumGrid').innerHTML = markup;
+    hydrateCovers($('#albumGrid'));
   }
 
   function syncAlbumSelection(id = null) {
@@ -331,21 +446,22 @@
       if (targetId != null && card.dataset.id !== targetId) return;
       const selected = state.selected.has(String(card.dataset.id));
       const marker = selected ? '1' : '0';
+      card.classList.toggle('is-selected', selected);
       const selectButton = $('.card-select', card);
       if (selectButton && selectButton.dataset.selected !== marker) {
         selectButton.dataset.selected = marker;
         selectButton.classList.toggle('is-selected', selected);
         selectButton.setAttribute('aria-label', `${selected ? '移出' : '加入'}下载清单`);
+        selectButton.title = `${selected ? '移出' : '加入'}下载清单`;
         selectButton.innerHTML = icon(selected ? 'check' : 'plus');
       }
-      const addButton = $('.card-add', card);
-      setText(addButton, selected ? '已加入' : '加入清单');
     });
   }
 
   function toggleSelected(id, itemOverride) {
     id = String(id);
-    if (state.selected.has(id)) {
+    const adding = !state.selected.has(id);
+    if (!adding) {
       state.selected.delete(id);
     } else {
       const item = itemOverride || state.items.find(entry => String(entry.id) === id) || { id, title: `作品 ${id}` };
@@ -353,6 +469,9 @@
     }
     renderSelection();
     syncAlbumSelection(id);
+    bumpBadge('#selectedCount');
+    bumpBadge('#plannerToggleCount');
+    bumpBadge('#floatingPlanCount');
   }
 
   function renderSelection() {
@@ -415,6 +534,9 @@
     });
     renderSelection();
     syncAlbumSelection();
+    bumpBadge('#selectedCount');
+    bumpBadge('#plannerToggleCount');
+    bumpBadge('#floatingPlanCount');
     closeModals();
     openPlanner();
     toast('已加入下载清单', `新增 ${added} 个，共 ${state.selected.size} 个作品`);
@@ -1166,6 +1288,8 @@
     $('#albumGrid').addEventListener('click', event => {
       const toggle = event.target.closest('[data-toggle-select]');
       if (toggle) { event.stopPropagation(); toggleSelected(toggle.dataset.toggleSelect); return; }
+      const quickRead = event.target.closest('[data-quick-read]');
+      if (quickRead) { event.stopPropagation(); window.JMReader.open(quickRead.dataset.quickRead); return; }
       const detail = event.target.closest('[data-detail]');
       if (detail) showDetail(detail.dataset.detail);
     });
@@ -1208,9 +1332,33 @@
     $('#clearHistoryButton').addEventListener('click', () => confirmClear('清空所有下载记录？下载文件会保留。', () => deleteHistory([...state.history])));
 
     document.addEventListener('keydown', event => {
+      if (event.key === 'Tab') {
+        const activeModal = $$('.modal:not([hidden]):not(.is-closing)').at(-1);
+        if (activeModal) {
+          const items = modalFocusables(activeModal);
+          if (items.length) {
+            const first = items[0], last = items[items.length - 1];
+            if (event.shiftKey && (document.activeElement === first || !activeModal.contains(document.activeElement))) { event.preventDefault(); last.focus(); }
+            else if (!event.shiftKey && (document.activeElement === last || !activeModal.contains(document.activeElement))) { event.preventDefault(); first.focus(); }
+          }
+        }
+      }
       if (event.key === 'Escape') { closeModals(); closePlanner(); }
-      if (event.ctrlKey && event.key.toLowerCase() === 'k') { event.preventDefault(); showView('discover'); $('#searchInput').focus(); $('#searchInput').select(); }
-      if (event.ctrlKey && event.key === 'Enter') { event.preventDefault(); startDownload(); }
+      if (event.ctrlKey && event.key.toLowerCase() === 'k') {
+        if (window.JMReader?.isActive?.()) return;
+        event.preventDefault(); closeModals(); showView('discover'); $('#searchInput').focus(); $('#searchInput').select();
+      }
+      if (event.ctrlKey && event.key === 'Enter') {
+        if (window.JMReader?.isActive?.()) return;
+        if (!$('#batchModal').hidden && !$('#batchModal').classList.contains('is-closing')) {
+          event.preventDefault();
+          if (!$('#confirmBatchButton').disabled) confirmBatch();
+          return;
+        }
+        if ($$('.modal:not([hidden]):not(.is-closing)').length > 0) return;
+        event.preventDefault();
+        startDownload();
+      }
     });
     matchMedia('(max-width: 1120px)').addEventListener?.('change', event => {
       const hasModal = $$('.modal:not([hidden])').length > 0;
@@ -1225,6 +1373,8 @@
     applyMotion();
     syncLayout();
     bindEvents();
+    ['#rankingTabs', '#searchSortTabs', '#layoutPicker', '#formatPicker', '#shelfFilters', '.history-filters']
+      .forEach(selector => attachSlidingPill($(selector)));
     syncSearchControls();
     renderRecent();
     renderSelection();

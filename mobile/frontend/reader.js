@@ -812,6 +812,8 @@
     bindGestures();
 
     $('#readerBack').onclick = () => close();
+    const bookmarkBtn = $('#readerBookmarkButton');
+    if (bookmarkBtn) bookmarkBtn.onclick = () => bookmark();
     $('#readerThemeButton').onclick = () => { r.adapter.toggleTheme(); r.settings.theme = document.documentElement.dataset.theme; saveSettings(); };
 
     $('#readerDirectoryButton').onclick = () => {
