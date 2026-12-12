@@ -4,9 +4,9 @@
 
 ## 本地验证
 
-1. 使用 Windows 与 .NET SDK 9。
+1. 桌面项目使用 Windows 与 .NET 9 目标框架；Android 项目请参照[手机端构建说明](mobile/README.md)。
 2. 执行 `./scripts/build.ps1 -Configuration Release`。
-3. 涉及 WPF/WebView2 或嵌入资源的改动，应运行 `./scripts/publish.ps1 -RuntimeIdentifier win-x64` 和 `./scripts/selfcheck.ps1`。
+3. 涉及 WPF/WebView2 或嵌入资源的改动，应运行 `./scripts/publish.ps1 -RuntimeIdentifier win-x64` 和 `./scripts/selfcheck.ps1 -ExecutablePath ./release/win-x64/DesktopShell.exe`。
 4. 涉及 GUI 生命周期的改动，应在真实 Windows 桌面手动启动验证；headless 自检不等同于窗口测试。
 5. 涉及上游请求的改动，应使用获得授权的测试方式，不要提交真实账号、令牌、Cookie、私人下载或受版权保护的内容。
 

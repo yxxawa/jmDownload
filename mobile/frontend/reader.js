@@ -285,26 +285,15 @@
     const slot = () => context.slotMap.get(index);
     if (slot()) paint(slot(), state);
     try {
-      let width = 0, height = 0, url = '';
-      if (r.adapter.demoMode) {
-        url = r.adapter.demoImage(source);
-        const image = new Image();
-        image.src = url;
-        await image.decode();
-        width = image.naturalWidth; height = image.naturalHeight;
-      } else {
-        const target = new URL(source, location.href);
-        if (r.adapter.token()) target.searchParams.set('token', r.adapter.token());
-        const response = await fetch(target.pathname + target.search, { signal: controller.signal });
-        if (!response.ok) { let payload; try { payload = await response.json(); } catch { } throw new Error(payload?.detail || `图片请求失败 (${response.status})`); }
-        const blob = await response.blob();
-        if (context.aborted || r.context !== context || controller.signal.aborted) return;
-        url = URL.createObjectURL(blob);
-        const image = new Image();
-        image.src = url;
-        try { await image.decode(); } catch { URL.revokeObjectURL(url); throw new Error('图片格式无效或未正确还原'); }
-        width = image.naturalWidth; height = image.naturalHeight;
-      }
+      const response = await r.adapter.apiRaw(source, { signal: controller.signal });
+      if (!response.ok) { let payload; try { payload = await response.json(); } catch { } throw new Error(payload?.detail || `图片请求失败 (${response.status})`); }
+      const blob = await response.blob();
+      if (context.aborted || r.context !== context || controller.signal.aborted) return;
+      const url = URL.createObjectURL(blob);
+      const image = new Image();
+      image.src = url;
+      try { await image.decode(); } catch { URL.revokeObjectURL(url); throw new Error('图片格式无效或未正确还原'); }
+      const width = image.naturalWidth, height = image.naturalHeight;
       if (context.aborted || r.context !== context || controller.signal.aborted) {
         if (url.startsWith('blob:')) URL.revokeObjectURL(url);
         return;

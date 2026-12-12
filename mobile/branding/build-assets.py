@@ -1,7 +1,7 @@
 """Prepare bundled mascot cutouts and canonical launcher art from reviewed AI originals.
 
 Usage: python mobile/branding/build-assets.py
-Requires Pillow. Generation prompts live alongside the source PNGs; API credentials are
+Requires Pillow. Generation prompts live in PROMPTS.md; API credentials are
 read separately during image generation and never copied into this directory.
 """
 from pathlib import Path
@@ -11,7 +11,8 @@ import json
 
 root = Path(__file__).resolve().parents[2]
 source = Path(__file__).resolve().parent / 'sources'
-frontend = root / 'mobile/frontend'
+frontend = root / 'shared/brand'
+(root/'output/android-brand').mkdir(parents=True, exist_ok=True)
 resources = root / 'mobile/android/Resources'
 
 def cutout(path):
@@ -53,7 +54,6 @@ def web(image,path,width):
 
 hero=ImageOps.mirror(cutout(source/'mascot-welcome.png'))
 reading=ImageOps.mirror(cutout(source/'mascot-reading.png'))
-web(hero,frontend/'mascot-welcome.webp',680)
 web(reading,frontend/'mascot-reading.webp',360)
 # Keep the complete character for the welcome composition, with a clean alpha channel.
 hero.thumbnail((850,1100),Image.Resampling.LANCZOS)
@@ -61,7 +61,7 @@ hero.thumbnail((850,1100),Image.Resampling.LANCZOS)
 hero.save(resources/'drawable/brand_welcome.webp','WEBP',lossless=True,exact=True,method=6)
 icon=Image.open(source/'launcher-chibi.png').convert('RGBA')
 icon=icon.resize((1024,1024),Image.Resampling.LANCZOS)
-icon.save(frontend/'icons/brand-avatar.png',optimize=True)
+icon.save(root/'output/android-brand/brand-avatar.png',optimize=True)
 icon.resize((256,256),Image.Resampling.LANCZOS).save(resources/'drawable/brand_avatar.webp','WEBP',lossless=True,exact=True,method=6)
 # Web header uses a small avatar instead of forcing the full launcher source to decode.
 icon.resize((160,160),Image.Resampling.LANCZOS).save(frontend/'brand-avatar.webp','WEBP',quality=92,method=6)

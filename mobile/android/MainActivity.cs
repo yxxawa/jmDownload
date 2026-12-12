@@ -1,4 +1,5 @@
 using Android.App;
+using Path = System.IO.Path;
 using Android.Content;
 using Android.Content.PM;
 using Android.Graphics;
@@ -26,6 +27,8 @@ public class MainActivity : Activity
 {
     private const int StorageRequestCode = 4101;
     private const int NotificationRequestCode = 4102;
+    private const int ExportRequestCode = 4103;
+    private string? _exportSource;
 
     private static readonly Color LightBackground = Color.ParseColor("#F5F5F5");
     private static readonly Color DarkBackground = Color.ParseColor("#141414");
@@ -80,7 +83,6 @@ public class MainActivity : Activity
         _contentStarted = true;
         try
         {
-            if (!BackendServiceRunning()) StartBackendService();
             BuildWebView();
             _ = LoadWhenReadyAsync();
         }
@@ -146,22 +148,10 @@ public class MainActivity : Activity
             splash.Visibility = ViewStates.Gone;
             (_root as ViewGroup)?.RemoveView(splash);
             splash.Dispose();
-            // Ask only after usable content is visible, rather than covering the launch artwork.
-            if (!IsFinishing && !IsDestroyed) RequestNotificationPermission();
         }))?.Start();
     }
 
     /* ───────────────────────── 生命周期 ───────────────────────── */
-
-    private bool BackendServiceRunning() => BackendServiceToggle.Running;
-
-    private void StartBackendService()
-    {
-        var intent = new Intent(this, typeof(BackendService));
-        if (Build.VERSION.SdkInt >= BuildVersionCodes.O) StartForegroundService(intent);
-        else StartService(intent);
-        BackendServiceToggle.Running = true;
-    }
 
     private async Task LoadWhenReadyAsync()
     {
@@ -313,13 +303,16 @@ public class MainActivity : Activity
     {
         if (Build.VERSION.SdkInt < BuildVersionCodes.Tiramisu) return;
         if (CheckSelfPermission(Android.Manifest.Permission.PostNotifications) == Permission.Granted) return;
+        var prefs = GetSharedPreferences("jm-mobile", FileCreationMode.Private)!;
+        if (prefs.GetBoolean("notification-asked", false)) return;
+        prefs.Edit()!.PutBoolean("notification-asked", true)!.Apply();
         RequestPermissions([Android.Manifest.Permission.PostNotifications], NotificationRequestCode);
     }
 
     internal static bool HasAllFilesAccess()
     {
         if (Build.VERSION.SdkInt >= BuildVersionCodes.R) return Android.OS.Environment.IsExternalStorageManager;
-        return true;
+        return Android.App.Application.Context.CheckSelfPermission(Android.Manifest.Permission.WriteExternalStorage) == Permission.Granted;
     }
 
     internal void RequestAllFilesAccess()
@@ -351,16 +344,29 @@ public class MainActivity : Activity
     public override void OnRequestPermissionsResult(int requestCode, string[] permissions, Permission[] grantResults)
     {
         base.OnRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == StorageRequestCode || requestCode == NotificationRequestCode) ReloadPage();
+        if (requestCode == StorageRequestCode) SyncStorageAccess();
     }
 
     protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
     {
         base.OnActivityResult(requestCode, resultCode, data);
-        if (requestCode == StorageRequestCode) ReloadPage();
+        if (requestCode == StorageRequestCode) SyncStorageAccess();
+        if (requestCode == ExportRequestCode && _exportSource is { } source)
+        {
+            _exportSource = null;
+            if (resultCode == Result.Ok && data?.Data is { } tree)
+                _ = ExportDownloads.CopyAsync(ApplicationContext!, source, tree);
+        }
     }
 
-    private void ReloadPage() => RunOnUiThread(() => _webView?.Reload());
+    protected override void OnResume()
+    {
+        base.OnResume();
+        SyncStorageAccess();
+    }
+
+    private void SyncStorageAccess() => _webView?.EvaluateJavascript(
+        $"window.__jmStorageChanged?.({JsonSerializer.Serialize(HasAllFilesAccess())})", null);
 
     /* ───────────────────────── 原生能力 ───────────────────────── */
 
@@ -370,6 +376,8 @@ public class MainActivity : Activity
             + $"window.__JMDOWNLOAD_TOKEN__={JsonSerializer.Serialize(BackendHost.Token)};"
             + "window.__JMDOWNLOAD_DESKTOP__=false;"
             + "window.__JMDOWNLOAD_PLATFORM__=\"android\";"
+            + $"window.__JMDOWNLOAD_DIRECTORY__={JsonSerializer.Serialize(BackendHost.DefaultDownloadDirectory)};"
+            + $"window.__JMDOWNLOAD_PUBLIC__={JsonSerializer.Serialize(BackendHost.PublicDownloadDirectory)};"
             + $"window.__JMDOWNLOAD_STORAGE__={(HasAllFilesAccess() ? "true" : "false")};"
             + $"window.__JMDOWNLOAD_INSETS__={{left:{ToCss(_insetLeft)},top:{ToCss(_insetTop)},right:{ToCss(_insetRight)},bottom:{ToCss(_insetBottom)}}};"
             + "</script>";
@@ -389,6 +397,9 @@ public class MainActivity : Activity
                 break;
             case "open-folder":
                 OpenFolder(uri.GetQueryParameter("path") ?? string.Empty);
+                break;
+            case "download-started":
+                RequestNotificationPermission();
                 break;
             case "request-storage":
                 RequestAllFilesAccess();
@@ -422,8 +433,26 @@ public class MainActivity : Activity
         var directory = string.IsNullOrWhiteSpace(path) ? BackendHost.DefaultDownloadDirectory : path;
         try
         {
+            directory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
+            var root = BackendHost.DefaultDownloadDirectory;
+            if (directory == root || directory.StartsWith(root + "/", StringComparison.Ordinal))
+            {
+                if (BackendHost.Downloads?.Running == true)
+                {
+                    Toast.MakeText(this, "请等待当前队列结束后再导出", ToastLength.Short)?.Show();
+                    return;
+                }
+                if (!Directory.Exists(directory) || !Directory.EnumerateFileSystemEntries(directory).Any())
+                {
+                    Toast.MakeText(this, "还没有可导出的下载文件", ToastLength.Short)?.Show();
+                    return;
+                }
+                _exportSource = directory;
+                StartActivityForResult(new Intent(Intent.ActionOpenDocumentTree), ExportRequestCode);
+                return;
+            }
             var external = Android.OS.Environment.ExternalStorageDirectory?.AbsolutePath;
-            if (!string.IsNullOrEmpty(external) && directory.StartsWith(external, StringComparison.Ordinal))
+            if (!string.IsNullOrEmpty(external) && directory.StartsWith(external + "/", StringComparison.Ordinal))
             {
                 var relative = directory[external.Length..].Trim('/', '\\');
                 if (!string.IsNullOrEmpty(relative))
@@ -498,8 +527,17 @@ public class MainActivity : Activity
             if (insets is null) return insets!;
             if (Build.VERSION.SdkInt >= BuildVersionCodes.R)
             {
-                var bars = insets.GetInsets(WindowInsets.Type.SystemBars());
-                _activity.ApplyPageInsets(bars.Left, bars.Top, bars.Right, bars.Bottom);
+                var bars = insets.GetInsets(WindowInsets.Type.SystemBars() | WindowInsets.Type.DisplayCutout());
+                // Edge-to-edge disables automatic resize on some WebViews. Lay out the
+                // WebView above the IME instead of hiding the sheet's input and CTA.
+                var keyboard = insets.GetInsets(WindowInsets.Type.Ime()).Bottom;
+                if (view.PaddingBottom != keyboard) view.SetPadding(0, 0, 0, keyboard);
+                _activity.ApplyPageInsets(bars.Left, bars.Top, bars.Right, keyboard > 0 ? 0 : bars.Bottom);
+                if (keyboard > 0)
+                {
+                    using var builder = new WindowInsets.Builder(insets);
+                    return builder.SetInsets(WindowInsets.Type.Ime(), Insets.None!)!.Build()!;
+                }
             }
             return insets!;
         }
@@ -550,10 +588,3 @@ public class MainActivity : Activity
         public override void OnPageFinished(WebView? view, string? url) => _activity.OnPageReady();
     }
 }
-
-/// <summary>跨 Activity 重建记录服务是否已启动，避免重复 startForegroundService。</summary>
-internal static class BackendServiceToggle
-{
-    public static bool Running { get; set; }
-}
-

@@ -28,6 +28,11 @@ TestResults/
 /config.json
 /appsettings.local.json
 *.token
+*.keystore
+*.jks
+*.apk
+*.aab
+__pycache__/
 **/.jmdownload_index.json
 **/.jmdownload-complete.json
 

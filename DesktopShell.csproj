@@ -9,16 +9,16 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
-    <ApplicationIcon>icon.ico</ApplicationIcon>
-    <Version>1.1.5</Version>
+    <ApplicationIcon>assets\desktop-brand\icon.ico</ApplicationIcon>
+    <Version>1.1.6</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
-    <AssemblyVersion>1.1.5.0</AssemblyVersion>
-    <FileVersion>1.1.5.0</FileVersion>
+    <AssemblyVersion>1.1.6.0</AssemblyVersion>
+    <FileVersion>1.1.6.0</FileVersion>
     <AllowedOutputExtensionsInSingleFileSelfExtract>.dll;.exe;.json;.config;.pdb;.xml</AllowedOutputExtensionsInSingleFileSelfExtract>
     <AllowedReferenceRelatedFileExtensions></AllowedReferenceRelatedFileExtensions>
     <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
     <!-- Build artifacts and source snapshots are never application inputs. -->
-    <DefaultItemExcludes>$(DefaultItemExcludes);output\**;release\**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);output\**;release\**;artifacts\**;mobile\**;.ui-test\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(RuntimeIdentifier)' != '' and '$(SmokeTest)' != 'true'">
@@ -36,21 +36,12 @@
     <DebugSymbols>false</DebugSymbols>
   </PropertyGroup>
 
-  <ItemGroup Condition="'$(SmokeTest)' != 'true'">
-    <Compile Remove="NativeBackendSmoke.cs;DownloadRegression.cs" />
-  </ItemGroup>
-
-  <!--
-    mobile/ 是独立的手机端工程，不属于桌面端编译范围。
-    SDK 默认的 **/*.cs 通配符会把它一起编进来，而
-    mobile/android/Backend/ 下的 ArtifactTools、JmImageDecoder
-    与 NativeBackend/ 下的同名类同命名空间，会触发 CS0111 重复定义。
-  -->
+  <Import Project="shared\WebAssets.props" />
   <ItemGroup>
-    <Compile Remove="mobile\**" />
-    <EmbeddedResource Remove="mobile\**" />
-    <None Remove="mobile\**" />
-    <Page Remove="mobile\**" />
+    <Page Remove="desktop\App.xaml" />
+    <ApplicationDefinition Include="desktop\App.xaml" />
+    <Compile Remove="tests\**" Condition="'$(SmokeTest)' != 'true'" />
+    <Compile Remove="mobile\**;tests\android\**" />
   </ItemGroup>
 
   <ItemGroup>

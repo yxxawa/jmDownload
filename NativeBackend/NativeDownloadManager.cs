@@ -543,6 +543,7 @@ public sealed class NativeDownloadManager : IDisposable
 
         task.Status = status;
         if (status == "running") task.TotalKnown = false;
+        if (status == "success") task.TotalKnown = true;
         task.Message = message;
         if (baseDir is not null)
         {

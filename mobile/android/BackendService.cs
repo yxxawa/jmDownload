@@ -2,8 +2,6 @@ using Android.App;
 using Android.Content;
 using Android.Content.PM;
 using Android.OS;
-using System.Net.Http.Headers;
-using System.Text.Json;
 
 namespace JmDownload.Mobile;
 
@@ -17,8 +15,24 @@ public class BackendService : Service
     public const int NotificationId = 710421;
     private const string ChannelId = "jm-download";
 
-    private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(8) };
+    private readonly Handler _main = new(Looper.MainLooper!);
     private Timer? _timer;
+    private int _startId;
+
+    internal static void StartForDownload(Context context)
+    {
+        try
+        {
+            var intent = new Intent(context, typeof(BackendService));
+            if (Build.VERSION.SdkInt >= BuildVersionCodes.O) context.StartForegroundService(intent);
+            else context.StartService(intent);
+        }
+        catch (Exception error)
+        {
+            // A vendor background restriction must not abort the foreground download.
+            AppLog.Error("无法启用后台下载：" + error.Message);
+        }
+    }
 
     public override IBinder? OnBind(Intent? intent) => null;
 
@@ -30,60 +44,43 @@ public class BackendService : Service
 
     public override StartCommandResult OnStartCommand(Intent? intent, StartCommandFlags flags, int startId)
     {
+        _startId = startId;
         StartForegroundCompat(BuildNotification(GetString(Resource.String.notification_idle)));
-        _ = Task.Run(async () =>
+        _timer ??= new Timer(_ => _main.Post(RefreshNotification), null, TimeSpan.Zero, TimeSpan.FromSeconds(3));
+        return StartCommandResult.NotSticky;
+    }
+
+    private void RefreshNotification()
+    {
+        if (_timer is null) return;
+        var snapshot = BackendHost.Downloads;
+        if (snapshot?.Running != true)
         {
-            try
-            {
-                await BackendHost.StartAsync(this).ConfigureAwait(false);
-                _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", BackendHost.Token);
-            }
-            catch (Exception exception)
-            {
-                AppLog.Error("后台服务启动后端失败: " + exception);
-            }
-            RefreshNotification();
-        });
-        _timer ??= new Timer(_ => RefreshNotification(), null, TimeSpan.FromSeconds(6), TimeSpan.FromSeconds(12));
-        return StartCommandResult.Sticky;
+            StopSelf(_startId);
+            return;
+        }
+        var remaining = snapshot.Tasks.Count(t => t.Status is "running" or "queued" or "stopping");
+        try
+        {
+            var text = GetString(Resource.String.notification_running, remaining);
+            var manager = (NotificationManager?)GetSystemService(NotificationService);
+            manager?.Notify(NotificationId, BuildNotification(text));
+        }
+        catch (Exception error) { AppLog.Error("更新下载通知失败：" + error.Message); }
+    }
+
+    public override void OnTimeout(int startId, ForegroundService fgsType)
+    {
+        BackendHost.CancelDownloads();
+        StopSelf(startId);
     }
 
     public override void OnDestroy()
     {
         _timer?.Dispose();
         _timer = null;
-        BackendHost.Stop();
+        // The WebView owns the in-process server, not the transient download notification.
         base.OnDestroy();
-    }
-
-    private void RefreshNotification()
-    {
-        if (!BackendHost.Ready) return;
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                var json = await _http.GetStringAsync($"{BackendHost.BaseUrl}/api/tasks").ConfigureAwait(false);
-                using var document = JsonDocument.Parse(json);
-                var root = document.RootElement;
-                var active = 0;
-                if (root.TryGetProperty("tasks", out var tasks) && tasks.ValueKind == JsonValueKind.Array)
-                {
-                    foreach (var task in tasks.EnumerateArray())
-                    {
-                        var status = task.TryGetProperty("status", out var value) ? value.GetString() : null;
-                        if (status is "running" or "queued") active++;
-                    }
-                }
-                var text = active > 0 ? GetString(Resource.String.notification_running, active) : GetString(Resource.String.notification_idle);
-                var manager = (NotificationManager?)GetSystemService(NotificationService);
-                manager?.Notify(NotificationId, BuildNotification(text));
-            }
-            catch (Exception exception)
-            {
-                AppLog.Error("刷新通知失败: " + exception.Message);
-            }
-        });
     }
 
     private void CreateChannel()

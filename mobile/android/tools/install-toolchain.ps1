@@ -1,7 +1,7 @@
 ﻿# JM Download 手机端 · 本地构建工具链安装
 #
 # 安装 JDK 21 与 Android SDK（cmdline-tools / platform-tools / build-tools / platform），
-# 全部装到 mobile/android/toolchain 目录下，不改动系统环境变量，可整个目录删除。
+# 默认装到 C:\jm-mobile-toolchain 目录下，不改动系统环境变量，可整个目录删除。
 #
 #   powershell -ExecutionPolicy Bypass -File mobile\android\tools\install-toolchain.ps1
 
@@ -9,8 +9,8 @@
 param(
     [string] $Root,
     [string] $JdkVersion = '21',
-    [string] $BuildTools = '35.0.0',
-    [string] $Platform = 'android-35',
+    [string] $BuildTools = '36.0.0',
+    [string] $Platform = 'android-36',
     [string] $CmdlineTools = '13114758_latest'
 )
 

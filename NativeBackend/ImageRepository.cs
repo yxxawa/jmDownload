@@ -196,7 +196,7 @@ public sealed class ImageRepository : IDisposable
                 await input.CopyToAsync(output, token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested(); File.Move(tmp, destination, true);
         }
-        catch (UnauthorizedAccessException e) { throw new StorageAccessException("下载目录无法写入：" + Path.GetDirectoryName(destination) + "。请检查目录权限，或在安卓上授予文件访问权限。", e); }
+        catch (UnauthorizedAccessException e) { throw new StorageAccessException("下载目录无法写入：" + Path.GetDirectoryName(destination) + "。" + StorageAccess.DirectoryHint, e); }
         finally { try { File.Delete(tmp); } catch (Exception cleanupError) when (cleanupError is IOException or UnauthorizedAccessException) { } }
     }
     public object Stats()

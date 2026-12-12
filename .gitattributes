@@ -12,3 +12,9 @@
 *.json text eol=lf
 *.png binary
 *.ico binary
+*.webp binary
+*.mjs text eol=lf
+*.py text eol=lf
+*.webmanifest text eol=lf
+*.props text eol=crlf
+*.xml text eol=crlf

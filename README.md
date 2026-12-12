@@ -1,182 +1,67 @@
 # JM Download
 
-**JM Download** 是一款面向 Windows 与 Android 的漫画检索、整理、下载与在线阅读程序。Windows 外壳使用 WPF 与 WebView2，Android 使用原生 WebView 外壳；两端共享 C#/.NET 本地后端。
+在 Windows 和 Android 上检索作品、管理下载和离线阅读。两端共用 C# 下载引擎，手机可独立运行，不需要连接电脑。
 
-![PC 应用界面预览（演示数据）](assets/desktop-preview.png)
+[已发布版本](https://github.com/yxxawa/jmDownload/releases) · [Android 构建与排错](mobile/README.md) · [开发说明](docs/DEVELOPMENT.md) · [更新记录](docs/CHANGELOG.md)
 
-> 本项目为独立第三方工具，与相关内容平台无隶属或官方合作关系。程序不会托管漫画内容；访问、下载或保存内容前，请确认你有权这样做，并遵守所在地法律及相关平台条款。
+> 当前源码：Windows **1.1.6** / Android **1.3.7**。下方描述的是本次源码改动，已有的 Release 附件不会自动更新。
 
-## 功能
+## Android 上下载
 
-### 发现与管理
+1. 点底部 **下载 → 新建任务**，粘贴作品 ID 或链接。也可以从首页把作品加入清单。
+2. 选择 **图片、ZIP 或 PDF**，确认保存位置，点 **开始下载**。按作品分目录默认开启。图片下载完整后可在 **书架 → 本地作品** 阅读。
+3. 默认保存到**应用专属目录**，不需要授予所有文件访问权限。要保留到手机的公共文件夹，点 **下载 → 导出全部**，或从已完成的任务导出所在文件夹。导出不会删除原件。**卸载或清除应用数据前请先导出。**
 
-- 关键词搜索、作品 ID 搜索和排行榜浏览。
-- 作品详情、封面、作者、章节与标签展示；点击标签直接跳转搜索。
-- 下载队列、任务进度、取消/停止、任务排序。
-- 导出为图片目录、ZIP 或 PDF；可配置图片格式和 PDF 组织方式。
-- 下载目录、并发数和界面偏好保存在本机。
-- 作品详情收藏、下载清单批量收藏，以及各记录列表的选择、全选和批量移除。
+未完成的任务可以从队列重新加入清单。若看到“目录无法写入”，请先在清单的 **保存位置** 切换回应用专属目录；若目录可写但仍然失败，查看 **活动记录** 区分网络、内容源与文件错误。
 
-### 在线阅读
+## 实际界面
 
-- 从作品详情打开阅读器；支持竖向滚动、单页和双页模式。
-- 支持章节目录、上一页/下一页、上一章/下一章、页码跳转和进度滑块。
-- 阅读方向、页面适配、缩放、明暗主题、专注模式与全屏。
-- 书架、收藏、书签、阅读进度和阅读设置持久化保存。
-- PC 书架支持点击作品封面、书名或卡片内容查看详情；“继续阅读”直接回到保存的页码。
-- 按需加载章节；邻近图片预读、图片缓存上限设置、失败页面重试。
-- 阅读器可将已下载完成的本地作品加入本地书架。
+以下为 Android 15 模拟器中运行的 APK 截图。桌面图为 Windows 上由本地 C# 服务加载、在 Edge 中渲染的工作区，不含 WPF 窗框。使用空队列展示操作入口，没有填入虚构的封面、排行榜或下载进度。
 
-版本更新与验证步骤见 [`docs/CHANGELOG.md`](docs/CHANGELOG.md)。
+<p align="center">
+  <img src="docs/screenshots/android-queue.png" width="31%" alt="Android 下载管理和默认保存位置" />
+  <img src="docs/screenshots/android-batch.png" width="31%" alt="键盘展开时仍可看到批量输入与确认按钮" />
+  <img src="docs/screenshots/android-settings.png" width="31%" alt="Android 深色模式与下载设置" />
+</p>
 
-## 运行要求
+![Windows 下载工作区](docs/screenshots/windows-queue.png)
 
-- Windows 10/11 x64 或 Windows on ARM64。
-- Microsoft Edge **WebView2 Runtime**。应用使用 Evergreen Runtime；如果目标设备没有该运行时，请先安装 WebView2 Runtime。
-- 开发构建需要 .NET SDK 9 和 Windows 桌面开发组件。发布版通过 `dotnet publish` 自包含发布 .NET，不要求用户另外安装 .NET Runtime。
+## 其他功能
 
-**版本提示：** 当前项目目标框架为 `net9.0-windows`。截至 2026-10-01，.NET 9 的官方支持结束日期为 **2026-11-10**。维护者发布新版本前应评估迁移到受支持的目标框架；迁移前请勿把本仓库的当前目标框架描述为长期支持版本。
+- **检索**：关键词、作品 ID、排行和标签，支持排序与时间筛选。
+- **下载**：队列排序、停止、单项取消、图片格式转换、合并或分章 PDF。未提交的清单和历史记录保存在本机；不自动恢复被系统终止的运行中任务。
+- **阅读**：竖向滚动、单页与双页，章节目录、续读、收藏、书签、缓存及明暗主题。
 
-## 下载正式版
+## 从源码运行
 
-当前发布：**20261201**，Windows **1.1.5**，Android **1.3.6**（versionCode 11）。完整说明见 [Release](https://github.com/yxxawa/jmDownload/releases/tag/20261201)。
-
-| 设备 | 安装包 | 大小 |
-| --- | --- | --- |
-| 常见 Intel / AMD Windows 电脑 | [JMDownload-win-x64.exe](https://github.com/yxxawa/jmDownload/releases/download/20261201/JMDownload-win-x64.exe) | 64.0 MiB |
-| Windows on ARM64 | [JMDownload-win-arm64.exe](https://github.com/yxxawa/jmDownload/releases/download/20261201/JMDownload-win-arm64.exe) | 60.2 MiB |
-| 常见 64 位安卓手机，推荐 | [JMDownload-android-arm64.apk](https://github.com/yxxawa/jmDownload/releases/download/20261201/JMDownload-android-arm64.apk) | 22.3 MiB |
-
-Windows 为自包含单文件程序，保留 .NET、WPF、WebView2 桥接和图片处理依赖；系统仍需已安装 WebView2 Runtime。安卓只发布 ARM64 包，沿用原包名和签名，可覆盖更新并保留数据。
-
-## 获取构建产物
-
-仓库中的 GitHub Actions 工作流会在 `main`/`master` 分支推送、Pull Request 或手动触发时构建 Windows x64 与 ARM64 版本，并在 x64 运行器上自检 x64 程序。ARM64 包在此工作流中交叉构建，运行验证需使用 ARM64 设备。成功运行后，可从对应工作流运行页面下载构建产物：
-
-| 设备 | Actions 产物名称 | 包内可执行文件 |
-| --- | --- | --- |
-| 常见 Intel / AMD Windows 电脑 | `JMDownload-win-x64` | `DesktopShell.exe` |
-| Windows on ARM64 | `JMDownload-win-arm64` | `DesktopShell.exe` |
-
-该工作流上传的是 Actions 构建产物，不会自动创建 GitHub Release。维护者如需发布正式版本，应先完成人工检查，再将对应程序包附加到 GitHub Release。首次运行时仍需要系统中的 WebView2 Runtime。开发者也可使用下文的发布脚本在本机生成程序包。
-
-## 从源码构建
-
-先安装 .NET SDK 9，然后在仓库根目录运行：
+在 Windows 的 PowerShell 中，从仓库根目录执行。Windows 项目目标为 `net9.0-windows`，需要 WebView2 Runtime。Android 项目使用 .NET 10 Android 工作负载、JDK 和 Android SDK，详见[手机端说明](mobile/README.md)。
 
 ```powershell
-./scripts/build.ps1
-```
-
-也可以直接使用 .NET CLI：
-
-```powershell
-dotnet restore .\DesktopShell.csproj
-dotnet build .\DesktopShell.csproj -c Release -p:SmokeTest=false
-```
-
-运行桌面应用：
-
-```powershell
+# 运行 Windows GUI
 dotnet run --project .\DesktopShell.csproj -c Release -p:SmokeTest=false
-```
 
-> **重要：** 桌面 GUI 构建应使用 `SmokeTest=false`（脚本已固定传入）。`SmokeTest=true` 会切换到后端冒烟测试入口，该模式会启动后端并在测试结束后退出，不会显示桌面窗口。不要将 SmokeTest 构建产物当作 GUI 发布。
-
-## 发布单文件程序
-
-在 Windows 上执行：
-
-```powershell
+# 构建 Windows 自包含单文件，输出 release/win-x64/DesktopShell.exe
 ./scripts/publish.ps1 -RuntimeIdentifier win-x64
-./scripts/publish.ps1 -RuntimeIdentifier win-arm64
+
+# 构建独立包名的 Android ARM64 预览包，输出 mobile/android/dist/
+./mobile/android/tools/build-apk.ps1
 ```
 
-发布目录默认为 `release/<RID>/`。等价 CLI 命令：
+Windows ARM64 使用 `-RuntimeIdentifier win-arm64`。`SmokeTest=true` 是验证入口，会自行退出，不是 GUI。发布自检、离线下载回归与界面测试见[开发说明](docs/DEVELOPMENT.md)。
 
-```powershell
-dotnet publish .\DesktopShell.csproj `
-  -c Release `
-  -r win-x64 `
-  -p:SmokeTest=false `
-  -o .\release\win-x64
-```
+## 仓库导航
 
-ARM64 构建时将 `win-x64` 改为 `win-arm64`。程序包包含对应架构的 .NET 运行时与应用依赖；WebView2 Evergreen Runtime 仍由目标设备提供。
+| 位置 | 用途 |
+| --- | --- |
+| `desktop/`、`frontend/` | Windows WPF 外壳与桌面 WebView2 界面 |
+| `mobile/android/`、`mobile/frontend/` | Android 外壳、后台任务、文件导出与手机界面 |
+| `NativeBackend/` | 本地 API、队列、阅读、缓存和文件处理 |
+| `shared/` | 两端共用的界面状态、下载表单、批量操作和品牌图 |
+| `tests/`、`scripts/` | 回归用例、构建及发布检查 |
+| `docs/` | [架构](docs/ARCHITECTURE.md)、运行截图、[发布清单](docs/RELEASE_CHECKLIST.md)与[第三方声明](docs/THIRD_PARTY_NOTICES.txt) |
 
-Release 发布会自动排除 `.pdb` 调试符号，并清理同一发布目录中上一次留下的顶层 `.pdb`。这些文件供开发调试使用，不是运行依赖；SkiaSharp 的原生 DLL 和 .NET/WPF 功能程序集继续保留在单文件程序内。默认只携带简体中文、繁体中文的系统提示翻译，英文提示由主程序集提供；如需全部语言，可给发布脚本加 `-IncludeAllLanguages`。`DebugSymbols=false` 本身不能阻止第三方 NuGet 包携带原生 PDB，因此这里另行在发布阶段过滤。
+## 本地数据与使用范围
 
-## 运行打包自检
+Windows 默认将下载写入程序旁的 `JMDownLoad`，设置、书架和缓存位于 `%LOCALAPPDATA%\JMComicDesktop`。本地服务只监听 `127.0.0.1` 的随机端口。请勿提交下载内容、个人设置、访问令牌、签名文件或用户数据。
 
-自检验证发布程序内的前端资源、阅读器 API 身份验证及阅读器初始状态，不打开 GUI，也不向上游站点发送请求：
-
-```powershell
-./scripts/selfcheck.ps1 -ExecutablePath .\release\win-x64\DesktopShell.exe
-```
-
-也可直接运行：
-
-```powershell
-.\release\win-x64\DesktopShell.exe --selfcheck .\artifacts\selfcheck.json
-```
-
-成功时进程退出码为 `0`，报告中的 `result` 为 `PASS`。此外，`NativeBackendSmoke.cs` 提供后端和本地文件导出冒烟测试；它与上述发布包自检用途不同，详细说明见 [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md)。
-
-## 项目结构
-
-```text
-.
-├── .github/workflows/       # Windows x64/ARM64 CI 与发布产物
-├── assets/                  # README 预览图等静态素材
-├── docs/                    # 架构、开发与发布说明
-├── frontend/
-│   ├── index.html           # 工作区结构与阅读器 DOM
-│   ├── styles.css           # 主界面主题与布局
-│   ├── app.js               # 搜索、作品详情、下载队列与书架交互
-│   ├── reader.js            # 在线阅读器状态和交互
-│   └── reader.css           # 阅读器布局和主题
-├── NativeBackend/
-│   ├── NativeBackendServer.cs # 回环 HTTP/WebSocket 服务与 API 路由
-│   ├── JmClient.cs            # 上游请求、作品数据与图片地址
-│   ├── ReaderService.cs       # 阅读会话、章节加载与预读
-│   ├── ReaderStore.cs         # 书架、进度、书签和设置持久化
-│   ├── ImageRepository.cs     # 阅读/封面图片缓存与读取
-│   ├── NativeDownloadManager.cs # 下载队列和任务状态
-│   └── ArtifactTools.cs       # 图片、ZIP、PDF 等文件处理
-├── scripts/                  # 可重复的构建、发布、自检命令
-├── App.xaml                  # WPF 应用入口与资源
-├── MainWindow.xaml           # 桌面窗口
-├── MainWindow.xaml.cs        # 后端与 WebView2 生命周期
-├── DesktopBridge.cs          # 桌面文件选择等桥接
-├── WebViewBridge.cs          # WebView2 初始化与本地 API 授权
-├── NativeBackendSmoke.cs     # 可选后端/文件导出冒烟测试入口
-└── DesktopShell.csproj       # WPF、资源嵌入与发布配置
-```
-
-更完整的组件关系与本地 API 说明见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)。贡献前请阅读 [`CONTRIBUTING.md`](CONTRIBUTING.md)。
-
-## 本地数据与隐私
-
-应用默认将设置、缓存与阅读数据写入当前 Windows 用户的本地应用数据目录：
-
-```text
-%LOCALAPPDATA%\JMComicDesktop\
-```
-
-其中包含配置、缓存节点信息、阅读进度/书架/书签/设置，以及 WebView2 用户数据。下载文件默认写入应用目录下的 `JMDownLoad`，用户可以在应用中更改目录。不要将个人配置、浏览器数据、访问令牌或下载内容提交到 Git 仓库。
-
-本地后端仅绑定到 `127.0.0.1` 的动态端口，并为会话生成随机令牌；不要将此本地服务改为监听公网网卡，也不要在 issue、日志或截图中公开令牌和个人数据。
-
-## 开源许可与发布前检查
-
-当前源码快照**没有附带 LICENSE 文件**。GitHub 仓库设为公开并不自动授予他人复制、修改或再分发代码的许可。发布前请确认你对所有源码、图标和预览图拥有相应权利，并选择适合的许可证；在许可证确定前，不要声称本项目使用 MIT 或其他许可证。也请复核上游 API 使用方式、相关服务条款和内容版权要求。检查清单见 [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md)。
-
-## 致谢
-
-- Microsoft .NET、WPF 与 WebView2。
-- SkiaSharp 用于桌面端 WebP 处理；许可与依赖说明见 [`docs/THIRD_PARTY_NOTICES.txt`](docs/THIRD_PARTY_NOTICES.txt)。
-- 本项目使用的第三方 NuGet 包及其许可证信息见项目文件与各包的上游说明。
-
----
-
-English summary: JM Download is a Windows desktop application for comic discovery, downloads, library management, and online reading, built with WPF, WebView2, and a C# local backend.
+本项目是独立第三方工具，不托管漫画内容，与内容平台无隶属关系。请只下载有权保存的内容，并遵守相关条款。仓库目前没有附带 `LICENSE`，请勿据此假定获得再分发许可。贡献前请阅读[贡献指南](CONTRIBUTING.md)。

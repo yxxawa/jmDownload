@@ -14,8 +14,8 @@
     if (node && node.textContent !== next) node.textContent = next;
   };
   const mascotSources = {
-    reading: 'mascot-reading.webp', search: 'mascot-search.webp', collection: 'mascot-collection.webp',
-    download: 'mascot-download.webp', history: 'mascot-history.webp', retry: 'mascot-retry.webp'
+    reading: '../../shared/brand/mascot-reading.webp', search: '../../shared/brand/mascot-search.webp', collection: '../../shared/brand/mascot-collection.webp',
+    download: '../../shared/brand/mascot-download.webp', history: '../../shared/brand/mascot-history.webp', retry: '../../shared/brand/mascot-retry.webp'
   };
   const mascotArt = (scene = 'reading') => `<img class="mascot-empty-art" src="${mascotSources[scene] || mascotSources.reading}" width="144" height="144" alt="" decoding="async" loading="lazy">`;
   const formatTime = value => {
@@ -37,7 +37,6 @@
 
   const store = await window.openJmUiStore();
 
-  const demoMode = new URLSearchParams(location.search).has('demo');
   const platform = window.__JMDOWNLOAD_PLATFORM__ || 'web';
   const android = platform === 'android';
 
@@ -64,18 +63,16 @@
     window.__jmInsets(initial?.left, initial?.top, initial?.right, initial?.bottom);
   }
 
-  /* Android 上常见的手写漫画目录，作为路径快捷选项。 */
-  const androidFolderSuggestions = [
-    '/storage/emulated/0/JMDownload',
-    '/storage/emulated/0/Download',
-    '/storage/emulated/0/Pictures',
-    '/storage/emulated/0/Documents'
-  ];
-
+  const privateDir = android ? window.__JMDOWNLOAD_DIRECTORY__ || '' : '';
+  const publicDir = android ? window.__JMDOWNLOAD_PUBLIC__ || '' : '';
+  const defaultDir = android ? privateDir : 'C:\\JMDownLoad';
+  const isPrivate = path => !!privateDir && (path === privateDir || path?.startsWith(privateDir + '/'));
+  const needsAccess = path => android && !isPrivate(path) && window.__JMDOWNLOAD_STORAGE__ === false;
+  const directoryAction = path => isPrivate(path) ? '导出文件夹' : '打开目录';
   const defaultConfig = {
-    base_dir: 'C:\\JMDownLoad', image_format: '.png', output_format: 'images', pdf_mode: 'merged',
+    base_dir: defaultDir, image_format: '.png', output_format: 'images', pdf_mode: 'merged',
     photo_threads: 1, image_threads: 5, album_threads: 1, filename_lang: 'traditional',
-    auto_path: true, default_base_dir: 'C:\\JMDownLoad'
+    auto_path: true, default_base_dir: defaultDir
   };
 
   const searchSortLabels = { mr: '最新发布', mv: '浏览最多', mp: '页数最多', tf: '收藏最多' };
@@ -88,10 +85,10 @@
     layout: store.get('jm-layout-v1', 'grid') === 'list' ? 'list' : 'grid',
     searchSort: searchSortLabels[savedSearchSort] ? savedSearchSort : 'mr',
     searchTime: searchTimeLabels[savedSearchTime] ? savedSearchTime : 'a',
-    items: [], selected: new Map(), config: { ...defaultConfig },
+    items: [], selected: store.downloadDraft(), starting: false, config: { ...defaultConfig },
     snapshot: { running: false, stopping: false, tasks: [], last_success_ids: [], last_failed_ids: [] },
     logs: store.get('jm-logs-v2', []), history: store.get('jm-history-v2', []), recent: store.get('jm-recent-v2', []),
-    historyDismissed: store.get('jm-history-dismissed-v1', {}), historyFilter: 'all', statFilter: 'all', saveTimer: 0, ws: null, reconnectTimer: 0, online: false,
+    historyDismissed: store.get('jm-history-dismissed-v1', {}), historyFilter: 'all', statFilter: 'all', ws: null, reconnectTimer: 0, online: false,
     requestSerial: 0, tasksLoading: false, snapshotEventSerial: 0, resultController: null,
     detailSerial: 0, detailController: null, eventSequence: 0, historyTerminalCache: new Map(),
     searchMode: false, connected: false, wsBackoff: 2500
@@ -120,7 +117,6 @@
   }
 
   async function api(path, options = {}) {
-    if (demoMode) return demoApi(path, options);
     const headers = new Headers(options.headers || {});
     if (conn.token) headers.set('Authorization', `Bearer ${conn.token}`);
     if (options.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
@@ -140,7 +136,6 @@
 
   /* 电脑端桥接的本地能力：目录浏览 / 在资源管理器中打开 */
   async function shellDirs(path) {
-    if (demoMode) return { path: path || 'D:\\Library\\JMDownLoad', parent: 'D:\\Library', dirs: ['漫画', '2024', '收藏'] };
     const response = await apiRaw(`/api/shell/dirs?path=${encodeURIComponent(path || '')}`);
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload?.detail || '目录读取失败');
@@ -148,141 +143,12 @@
   }
 
   async function shellOpen(path) {
-    if (demoMode) return true;
     const response = await apiRaw('/api/shell/open', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: path || '' }) });
     if (!response.ok) { const payload = await response.json().catch(() => ({})); throw new Error(payload?.detail || '无法在电脑端打开目录'); }
     return true;
   }
 
-  /* 演示封面为本项目原创插画，仅用于界面预览。 */
-  function demoCover(id) {
-    const index = demoAlbums.findIndex(item => String(item.id) === String(id));
-    return `demo-cover-${(Math.max(0, index) % 8) + 1}.svg`;
-  }
-
-  const coverUrl = id => demoMode ? demoCover(id) : apiUrl(`/api/cover/${encodeURIComponent(id)}${conn.token ? `?token=${encodeURIComponent(conn.token)}` : ''}`);
-
-  /* ───────────────────────── 演示数据 ───────────────────────── */
-
-  const demoAlbums = [
-    ['438320', '夜航信号', 1], ['422116', '雨后第七站', 2], ['397805', '山海来信', 3],
-    ['451928', '白昼边界', 4], ['375214', '蓝色星期天', 5], ['469133', '东京无事发生', 6],
-    ['408762', '风起时再见', 7], ['463501', '银河慢车', 8], ['349872', '夜航信号', 9],
-    ['470226', '雨后第七站', 10], ['389410', '山海来信', 11], ['456708', '白昼边界', 12]
-  ].map(([id, title, rank]) => ({ id, title, rank }));
-
-  const demoChapters = albumId => Array.from({ length: 8 }, (_, i) => ({
-    id: `${albumId}-c${i + 1}`,
-    title: `第 ${i + 1} 话 · ${['初见的午后', '雨声与旧唱片', '沿海公路', '玻璃花房', '夜行列车的窗', '风从庭院经过', '漫长的夏天', '来信与回信'][i]}`,
-    sort: i + 1
-  }));
-
-  function demoPageSvg(index, seed) {
-    const hue = (seed * 37 + index * 23) % 360;
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 1000"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue},34%,86%)"/><stop offset="1" stop-color="hsl(${(hue + 40) % 360},30%,72%)"/></linearGradient></defs><rect width="700" height="1000" fill="url(#g)"/><circle cx="${120 + index * 40}" cy="${240 + index * 26}" r="150" fill="hsl(${(hue + 190) % 360},32%,80%)" opacity=".55"/><rect x="60" y="700" width="580" height="220" rx="18" fill="#ffffff" opacity=".5"/><text x="350" y="500" text-anchor="middle" font-family="sans-serif" font-size="64" fill="hsl(${hue},30%,32%)">第 ${index + 1} 页</text><text x="350" y="820" text-anchor="middle" font-family="sans-serif" font-size="30" fill="#666">演示模式 · 示例页面</text></svg>`;
-  }
-
-  let demoSession = null;
-
-  const demoFavoriteIds = new Set();
-  async function demoApi(path, options = {}) {
-    if (path === '/api/reader/favorites' && (options.method || 'GET') === 'GET') return { ids:[...demoFavoriteIds] };
-    if (path === '/api/reader/favorites') {
-      const body = JSON.parse(options.body || '{}');
-      const ids = [...new Set(body.ids || [])].map(String), changed = [];
-      ids.forEach(id => {
-        if (demoFavoriteIds.has(id) !== body.favorite) changed.push(id);
-        if (body.favorite) demoFavoriteIds.add(id); else demoFavoriteIds.delete(id);
-      });
-      return { succeeded:ids, changed, failed:[] };
-    }
-    if (path.startsWith('/api/reader/favorites/')) {
-      const id = decodeURIComponent(path.split('/').pop()), body = JSON.parse(options.body || '{}');
-      if (body.favorite) demoFavoriteIds.add(id); else demoFavoriteIds.delete(id);
-      return { id, favorite:!!body.favorite };
-    }
-
-    const wait = path.includes('tasks') ? 60 : 320;
-    await new Promise(resolve => setTimeout(resolve, wait));
-    const method = options.method || 'GET';
-
-    if (path === '/api/session') return { authenticated: true, token_required: true };
-    if (path === '/api/config') {
-      if (method === 'PUT') { state.config = { ...state.config, ...JSON.parse(options.body || '{}') }; return state.config; }
-      return { ...defaultConfig, base_dir: 'D:\\Library\\JMDownLoad', default_base_dir: 'D:\\Library\\JMDownLoad' };
-    }
-    if (path.startsWith('/api/ranking')) return { items: demoAlbums };
-    if (path.startsWith('/api/search')) {
-      const params = new URL(path, 'http://demo').searchParams;
-      const q = params.get('q') || '', sort = params.get('sort') || 'mr';
-      let items = demoAlbums.filter(x => x.title.includes(q) || x.id.includes(q)).map(x => ({ ...x, rank: null }));
-      if (sort !== 'mr') items = [...items].reverse();
-      return { items, page: 1, sort, time: params.get('time') || 'a', has_next: false };
-    }
-    if (path.startsWith('/api/album/')) {
-      const id = decodeURIComponent(path.split('/').pop());
-      const item = demoAlbums.find(x => x.id === id) || { id, title: `作品 ${id}` };
-      return { ...item, author: '示例作者', tags: ['剧情', '日常', '彩色', '短篇'], page_count: 128 };
-    }
-    if (path === '/api/tasks' || path === '/health') return state.snapshot;
-    if (path === '/api/download') {
-      const body = JSON.parse(options.body || '{}');
-      state.snapshot = {
-        run_id: 'demo-run', running: true, stopping: false, current_item_id: body.ids[0], last_success_ids: [], last_failed_ids: [],
-        tasks: body.ids.map((id, index) => ({ item_id: id, status: index === 0 ? 'running' : 'queued', base_dir: body.base_dir, message: index === 0 ? '正在准备章节信息' : '等待前序任务', progress: index === 0 ? 28 : 0, total: 100, total_known: true, detail: '' }))
-      };
-      setTimeout(() => renderSnapshot(state.snapshot), 60);
-      return { started: true, ids: body.ids };
-    }
-    if (path === '/api/download/stop') { state.snapshot.running = false; state.snapshot.stopping = true; return { stopping: true }; }
-    if (path.startsWith('/api/download/cancel/')) return { cancelled: true };
-    if (path === '/api/download/reorder') return { reordered: true };
-
-    /* 阅读器 */
-    if (path === '/api/reader/settings') {
-      if (method === 'PUT') return JSON.parse(options.body || '{}');
-      return { mode: 'vertical', fit: 'comfortable', direction: 'ltr', prefetch: 3, cache_mb: 512, theme: 'system' };
-    }
-    if (path === '/api/reader/sessions' && method === 'POST') {
-      const albumId = JSON.parse(options.body || '{}').album_id;
-      demoSession = `demo-${albumId}`;
-      const item = demoAlbums.find(x => x.id === albumId);
-      return {
-        session_id: demoSession,
-        book: { id: albumId, title: item?.title || `作品 ${albumId}`, author: '示例作者', chapters: demoChapters(albumId), progress: null, favorite: false, local: false },
-        bookmarks: [], settings: await demoApi('/api/reader/settings')
-      };
-    }
-    const chapterMatch = path.match(/^\/api\/reader\/chapters\/([^?]+)/);
-    if (chapterMatch) {
-      const id = decodeURIComponent(chapterMatch[1]);
-      const count = 10 + (id.charCodeAt(id.length - 1) % 6);
-      return { id, album_id: id.split('-')[0], title: demoChapters(id.split('-')[0]).find(c => c.id === id)?.title || '章节', page_count: count, local: false, pages: Array.from({ length: count }, (_, i) => ({ index: i, url: `/api/reader/images/${demoSession}/${id}/${i}` })) };
-    }
-    if (path.startsWith('/api/reader/images/')) {
-      const parts = path.split('/');
-      const index = Number(parts.pop());
-      const svg = demoPageSvg(index, parts[parts.length - 1].split('').reduce((a, c) => a + c.charCodeAt(0), 0));
-      return svg;
-    }
-    if (path.startsWith('/api/reader/albums/')) {
-      const id = decodeURIComponent(path.replace('/api/reader/albums/', ''));
-      return { id, title: demoAlbums.find(x => x.id === id)?.title || `作品 ${id}`, chapters: demoChapters(id), progress: null, favorite: false, local: false };
-    }
-    if (path === '/api/reader/shelf') return { books: [], bookmarks: [] };
-    if (path === '/api/reader/bookmarks') return { bookmarked: true };
-    if (path === '/api/reader/cache') return { bytes: 0, budget_bytes: 512 * 1048576 };
-    if (path.startsWith('/api/reader/progress/')) return JSON.parse(options.body || '{}');
-    if (path.startsWith('/api/shell/')) return {};
-    return {};
-  }
-
-  function demoImageResponse(path) {
-    const parts = path.split('/');
-    const index = Number(parts.pop());
-    const seed = parts[parts.length - 1].split('').reduce((a, c) => a + c.charCodeAt(0), 0);
-    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(demoPageSvg(index, seed))}`;
-  }
+  const coverUrl = id => apiUrl(`/api/cover/${encodeURIComponent(id)}${conn.token ? `?token=${encodeURIComponent(conn.token)}` : ''}`);
 
   /* ───────────────────────── 主题 ───────────────────────── */
 
@@ -293,7 +159,7 @@
     store.set('jm-theme-v2', preference);
     window.JMReader?.themeChanged?.(preference);
     const meta = $('meta[name="theme-color"]:not([media])');
-    if (meta) meta.setAttribute('content', dark ? '#24211c' : '#f7a51a');
+    if (meta) meta.setAttribute('content', dark ? '#1e1f24' : '#ffffff');
     /* 让系统状态栏/导航栏跟着一起变，避免刘海区域和页面颜色对不上。 */
     nativeCall('theme', { dark: dark ? 1 : 0 });
   }
@@ -315,8 +181,7 @@
     node.className = `toast ${type}`;
     node.innerHTML = `<span class="toast-icon">${icon(type === 'error' ? 'x' : type === 'warning' ? 'info' : 'check')}</span><div><strong>${escapeHtml(title)}</strong>${message ? `<p>${escapeHtml(message)}</p>` : ''}</div>`;
     const region = $('#toastRegion');
-    region.append(node);
-    while (region.children.length > 3) region.firstElementChild.remove();
+    region.replaceChildren(node);
     const remove = () => { node.classList.add('is-leaving'); setTimeout(() => node.remove(), 200); };
     setTimeout(remove, duration);
   }
@@ -348,9 +213,9 @@
     $('#readerWorkspace').inert = readerOptionsOpen;
     $('#appRoot').inert = openSheets.length > 0;
     $$('.sheet').forEach(sheet => { sheet.inert = sheet !== openSheets.at(-1); });
-    if (openSheets.length && scrim.hidden) {
+    if (openSheets.length) {
       scrim.hidden = false;
-      requestAnimationFrame(() => scrim.classList.add('is-open'));
+      requestAnimationFrame(() => { if (openSheets.length) scrim.classList.add('is-open'); });
     } else if (!openSheets.length && !scrim.hidden) {
       scrim.classList.remove('is-open');
       setTimeout(() => { if (!openSheets.length) scrim.hidden = true; }, reducedMotion() ? 0 : SHEET_CLOSE_MS);
@@ -374,6 +239,7 @@
 
   function openSheet(sheet) {
     if (!sheet || openSheets.includes(sheet)) return;
+    if (sheet.id === 'plannerSheet') $('#downloadError').hidden = true;
     sheetFocus.set(sheet, document.activeElement);
     sheet.tabIndex = -1;
     presentSheet(sheet);
@@ -463,6 +329,10 @@
   function syncQuickActions() {
     const active = (state.snapshot.tasks || []).filter(task => task.status === 'running' || task.status === 'queued').length;
     const selected = state.selected.size;
+    if (selected !== renderCache.planCount) {
+      renderCache.planCount = selected;
+      $('#newTaskButton').innerHTML = icon(selected ? 'list' : 'plus') + (selected ? `清单 (${selected})` : '新建任务');
+    }
     setText('#quickQueueMeta', active ? `${active} 个进行中` : '队列空闲');
     setText('#quickShelfMeta', window.JMReader ? '打开书架' : '浏览书架');
     const plan = $('#quickStrip');
@@ -544,9 +414,8 @@
       markConnected(true);
     } catch (error) {
       if (current.serial !== state.requestSerial || error.name === 'AbortError') return;
-      markConnected(false, error.message);
       if (!existing.length) showResultState('榜单加载失败', error.message);
-      toast('榜单暂时无法更新', error.message, 'warning');
+      else if (state.view === 'discover' && !openSheets.length) toast('正在显示上次的榜单', '下拉可重试', 'warning');
     }
   }
 
@@ -578,9 +447,8 @@
       markConnected(true);
     } catch (error) {
       if (current.serial !== state.requestSerial || error.name === 'AbortError') return;
-      markConnected(false, error.message);
       if (!append && !existing.length) showResultState('没有拿到搜索结果', error.message);
-      toast('搜索失败', error.message, 'error');
+      else if (state.view === 'discover') toast('搜索失败', error.message, 'error');
     } finally {
       if (current.serial === state.requestSerial) $('#loadMoreButton').disabled = false;
     }
@@ -880,13 +748,15 @@
     $('#selectionEmpty').hidden = count > 0;
     $('#selectedList').hidden = count === 0;
     $('#clearSelectedButton').hidden = count === 0;
-    $('#startDownloadButton').disabled = count === 0 || state.snapshot.running;
+    $('#addIdsButton').hidden = count === 0;
+    $('#startDownloadButton').disabled = count === 0 || state.snapshot.running || state.starting;
     syncFavoriteButton();
     setText('#downloadHint', state.snapshot.running ? '当前有任务正在执行' : count ? `将下载 ${count} 个作品到所选目录` : '选择作品后即可开始');
 
     const itemKey = JSON.stringify(items.map(item => [String(item.id), item.title || `作品 ${item.id}`]));
     if (renderCache.selectionItems !== itemKey) {
       renderCache.selectionItems = itemKey;
+      store.set('jm-draft-v1', items);
       $('#selectedList').innerHTML = items.map(item => {
         const src = coverUrl(item.id);
         return `<div class="selected-item">
@@ -898,31 +768,14 @@
       bulkLists.selected?.refresh(items);
     }
     syncFab();
-  }
-
-  function parseIds(text) {
-    const source = String(text || '');
-    const pattern = /(?:\b([pP])\s*|\b(?:JM)\s*|\/(photo|chapter|album)\/)?(\d{3,})\b/gi;
-    const ids = [];
-    for (const match of source.matchAll(pattern)) {
-      const [, photoPrefix, route, digits] = match;
-      const isPhoto = Boolean(photoPrefix) || /^(photo|chapter)$/i.test(route || '');
-      ids.push(`${isPhoto ? 'p' : ''}${digits}`);
-    }
-    return [...new Set(ids)].slice(0, 200);
-  }
-
-  function updateBatchPreview() {
-    const ids = parseIds($('#batchTextarea').value);
-    $('#batchPreview').innerHTML = `<span>${ids.length ? `已识别：${ids.slice(0, 4).join('、')}${ids.length > 4 ? '…' : ''}` : '等待输入'}</span><strong>${ids.length} 个有效 ID</strong>`;
-    $('#confirmBatchButton').disabled = ids.length === 0;
+    syncQuickActions();
   }
 
   function openBatch() {
     $('#batchTextarea').value = '';
     updateBatchPreview();
     openSheet($('#batchSheet'));
-    setTimeout(() => $('#batchTextarea').focus(), 380);
+    $('#batchTextarea').focus({ preventScroll: true });
   }
 
   function confirmBatch() {
@@ -931,8 +784,8 @@
     ids.forEach(id => { if (!state.selected.has(id)) { state.selected.set(id, { id, title: `作品 ${id}` }); added++; } });
     renderSelection(); syncAlbumSelection();
     closeTopSheet();
-    setTimeout(() => openSheet($('#plannerSheet')), 320);
-    toast('已加入下载清单', `新增 ${added} 个，共 ${state.selected.size} 个作品`);
+    openSheet($('#plannerSheet'));
+    if (!added) toast('这些作品已在清单中', '', 'warning');
   }
 
   /* ───────────────────────── 作品详情 ───────────────────────── */
@@ -1085,8 +938,7 @@
     $('#albumThreadsValue').value = state.config.album_threads;
     $$('#formatPicker button').forEach(button => button.classList.toggle('is-active', button.dataset.format === state.config.output_format));
     $('#pdfModeRow').hidden = state.config.output_format !== 'pdf';
-    setText('#settingsPathHint', state.config.base_dir || '下载目录保存在电脑端');
-    setText('#plannerPathLabel', state.config.base_dir || defaultConfig.base_dir);
+    updateLocation();
   }
 
   async function loadConfig() {
@@ -1107,27 +959,13 @@
     node.lastChild.textContent = text;
   }
 
+  const { save: saveConfig, schedule: scheduleSave, parseIds, updateBatchPreview } = window.createDownloadForm({
+    read: readConfigFromForm, apply: applyConfigToForm, api, status: setSaveState, toast
+  });
+
   function queueConfigSave() {
     state.config = readConfigFromForm();
-    setSaveState('saving', '正在保存…');
-    clearTimeout(state.saveTimer);
-    state.saveTimer = setTimeout(() => saveConfig(false).catch(() => { }), 450);
-  }
-
-  async function saveConfig(showFeedback = false) {
-    clearTimeout(state.saveTimer);
-    state.config = readConfigFromForm();
-    try {
-      const saved = await api('/api/config', { method: 'PUT', body: JSON.stringify(state.config) });
-      applyConfigToForm(saved);
-      setSaveState('saved', '设置已同步');
-      if (showFeedback) toast('设置已保存');
-      return saved;
-    } catch (error) {
-      setSaveState('error', '保存失败，稍后重试');
-      if (showFeedback) toast('设置保存失败', error.message, 'error');
-      throw error;
-    }
+    scheduleSave();
   }
 
   async function openDirectory(path = $('#pathInput').value) {
@@ -1136,9 +974,8 @@
     catch (error) { toast('无法打开目录', error.message, 'warning'); }
   }
 
-  /* ───────────────────────── 电脑端目录选择器 ───────────────────────── */
+  /* 保存位置 */
 
-  let folderTarget = 'pathInput';
 
   async function loadFolder(path) {
     const list = $('#folderList');
@@ -1152,65 +989,110 @@
         : `<div class="empty-state"><p>这个目录下没有子文件夹</p></div>`;
       $('#folderUp').disabled = !data.parent && !data.path;
     } catch (error) {
-      if (android) { renderFolderSuggestions(); return; }
       list.innerHTML = `<div class="empty-state"><strong>目录读取失败</strong><p>${escapeHtml(error.message)}</p></div>`;
     }
   }
 
-  /* 手机端没有电脑端那种目录浏览服务，改为直接输入路径 + 常用位置快捷选择。 */
+  function updateLocation() {
+    const path = $('#pathInput').value.trim() || defaultDir;
+    const local = isPrivate(path);
+    const title = local ? '应用专属目录' : android ? '自定义目录' : '电脑端目录';
+    const note = local ? '免授权，卸载前请先导出文件。'
+      : needsAccess(path) ? '此位置需要文件访问权限，可改用应用专属目录。' : path;
+    setText('#queuePathTitle', title);
+    setText('#queuePathHint', note);
+    setText('#plannerPathLabel', local ? title : path);
+    setText('#settingsPathHint', local ? `${title} · ${note}` : path);
+    setText('#openRootButton', local ? '导出全部' : '打开目录');
+    for (const id of ['settingsOpenPath', 'plannerOpenPath']) setText('#' + id, local ? '导出全部' : '打开');
+    $('#storageHelp').hidden = !(local || needsAccess(path));
+    setText('#storageHelp', note);
+    $('#usePrivate').hidden = !needsAccess(path);
+  }
+
   function renderFolderSuggestions() {
     if (!android) return;
-    $('#folderUp').disabled = true;
     const current = $('#folderPath').value.trim();
-    $('#folderList').innerHTML = androidFolderSuggestions
-      .map(path => `<button class="folder-item ${path === current ? 'is-current' : ''}" data-folder-pick="${escapeHtml(path)}">${icon('folder')}<span>${escapeHtml(path)}</span>${icon('check')}</button>`)
-      .join('');
+    const choices = [[privateDir, '应用专属目录', '免授权 · 卸载前请导出'], [publicDir, '公共目录', publicDir]];
+    $('#folderList').innerHTML = choices.filter(([path]) => path).map(([path, title, note]) =>
+      `<button class="folder-item ${path === current ? 'is-current' : ''}" data-folder-pick="${escapeHtml(path)}" aria-pressed="${path === current}">
+         ${icon('folder')}<span><strong>${title}</strong><small>${escapeHtml(note)}</small></span>${icon('check')}</button>`).join('');
+    $('#storageGrant').hidden = !needsAccess(current);
+    $('#folderUse').disabled = !current.startsWith('/') || needsAccess(current);
+    setText('#folderNote', needsAccess(current) ? '写入公共目录需要额外权限，默认位置不需要。' : '选择下方位置，或输入完整的文件夹路径。');
   }
 
-  function openFolderPicker(target) {
-    folderTarget = target;
+  window.__jmStorageChanged = granted => {
+    window.__JMDOWNLOAD_STORAGE__ = granted;
+    updateLocation();
+    if (!$('#folderSheet').hidden) renderFolderSuggestions();
+  };
+
+  function openFolderPicker() {
     openSheet($('#folderSheet'));
     if (android) {
-      if (!$('#folderPath').value.trim()) $('#folderPath').value = $('#pathInput').value.trim();
+      $('#folderPath').value = $('#pathInput').value.trim() || privateDir;
       renderFolderSuggestions();
-      return;
-    }
-    loadFolder($('#pathInput').value);
+    } else loadFolder($('#pathInput').value);
   }
 
-  function applyFolderPick() {
-    const path = $('#folderPath').value.trim();
+  async function chooseDirectory(path) {
     if (!path) return;
+    const previous = $('#pathInput').value;
     $('#pathInput').value = path;
-    setText('#settingsPathHint', path);
-    queueConfigSave();
-    toast('保存位置已更新', path);
-    closeTopSheet();
+    $('#folderUse').disabled = true;
+    try {
+      await saveConfig();
+      $('#downloadError').hidden = true;
+      if (openSheets.at(-1) === $('#folderSheet')) closeTopSheet();
+      if (!openSheets.length) toast('保存位置已更新', isPrivate(path) ? '应用专属目录' : path);
+    } catch (error) {
+      $('#pathInput').value = previous;
+      updateLocation();
+      toast('位置未保存', error.message, 'error');
+    } finally {
+      $('#folderUse').disabled = false;
+      if (android) renderFolderSuggestions();
+    }
   }
 
   /* ───────────────────────── 下载 ───────────────────────── */
 
   async function startDownload() {
     const ids = [...state.selected.keys()];
-    if (!ids.length || state.snapshot.running) return;
+    if (!ids.length || state.snapshot.running || state.starting) return;
+    state.starting = true;
+    $('#downloadError').hidden = true;
+    const previousRun = state.snapshot.run_id;
     const button = $('#startDownloadButton');
     button.disabled = true;
     button.querySelector('b').textContent = '正在创建任务…';
     try {
       const config = await saveConfig(false);
       await api('/api/download', { method: 'POST', body: JSON.stringify({ ...config, ids }) });
-      ids.forEach(id => upsertHistory({ id, title: state.selected.get(id)?.title || `作品 ${id}`, status: 'running', path: config.base_dir, time: new Date().toISOString() }));
-      state.selected.clear();
+      for (const id of ids) {
+        // A small local export can finish over WebSocket before the POST returns.
+        const task = state.snapshot.run_id !== previousRun && state.snapshot.tasks.find(t => String(t.item_id) === id);
+        const status = task && finishedStatus(task.status) ? (successStatus(task.status) ? 'success' : 'failed') : 'running';
+        upsertHistory({ id, title: state.selected.get(id)?.title || `作品 ${id}`, status, path: task?.base_dir || config.base_dir, time: new Date().toISOString() });
+        state.selected.delete(id);
+      }
       renderSelection();
       syncAlbumSelection();
-      closeTopSheet();
+      closeAllSheets();
+      $('[data-queue-panel="tasks"]').click();
+      $('[data-stat-filter="all"]').click();
       showView('queue');
+      nativeCall('download-started');
       await loadTasks();
-      toast('任务已加入队列', `共 ${ids.length} 个作品，下载会在后台持续进行`);
+      if (state.snapshot.running) toast('任务已加入队列', `共 ${ids.length} 个作品`);
     } catch (error) {
-      toast('任务创建失败', error.message, 'error');
-      button.disabled = false;
+      $('#downloadError').hidden = false;
+      setText('#downloadError', error.message);
+      if ($('#plannerSheet').hidden) toast('任务创建失败', error.message, 'error');
     } finally {
+      state.starting = false;
+      renderSelection();
       button.querySelector('b').textContent = '开始下载';
     }
   }
@@ -1238,7 +1120,7 @@
     const tasks = state.snapshot.tasks || [];
     const success = tasks.filter(task => successStatus(task.status)).length;
     const failed = tasks.filter(task => task.status === 'failed' || task.status === 'cancelled').length;
-    const running = tasks.filter(task => task.status === 'running').length;
+    const running = tasks.filter(task => ['queued', 'running', 'stopping'].includes(task.status)).length;
     setText('#statTotal', tasks.length);
     setText('#statRunning', running);
     setText('#statSuccess', success);
@@ -1248,6 +1130,7 @@
     const pill = $('#queueStatePill');
     pill.className = `status-pill${state.snapshot.stopping ? ' is-warning' : state.snapshot.running ? ' is-running' : ''}`;
     setText(pill, state.snapshot.stopping ? '正在停止' : state.snapshot.running ? '运行中' : '空闲');
+    $('#activeDownload').hidden = !state.snapshot.running;
     $('#stopAllButton').disabled = !state.snapshot.running || state.snapshot.stopping;
     $('#queueBadge').hidden = !state.snapshot.running;
     syncQuickActions();
@@ -1273,13 +1156,19 @@
     return tasks.map((task, index) => [String(task.item_id), String(task.status || 'queued'), String(task.base_dir || ''), index, tasks.length].join('\u0000')).join('\u0001');
   }
 
+  function taskMessage(task) {
+    if (successStatus(task.status) && isPrivate(task.base_dir)) return '已保存到应用专属目录';
+    return task.status === 'running' && task.detail && task.total > 0
+      ? `${task.detail} · ${task.progress || 0} / ${task.total} 页` : task.message || task.detail || '等待处理';
+  }
+
   function taskMarkup(task, index, totalTasks) {
     const status = task.status || 'queued';
     const percent = taskPercent(task);
     const statusIcon = successStatus(status) ? 'check' : status === 'failed' || status === 'cancelled' ? 'x' : status === 'running' ? 'download' : 'clock';
     const queued = status === 'queued';
     const active = queued || status === 'running';
-    const message = task.message || task.detail || '等待处理';
+    const message = taskMessage(task);
     return `<article class="task-item is-${escapeHtml(status)}" data-task="${escapeHtml(task.item_id)}" data-total-known="${task.total_known === false ? '0' : '1'}">
       <span class="task-status-icon">${icon(statusIcon)}</span>
       <div class="task-main">
@@ -1289,7 +1178,8 @@
       </div>
       <div class="task-actions">
         ${queued ? `<button data-reorder="-1" data-id="${escapeHtml(task.item_id)}" aria-label="上移" ${index === 0 ? 'disabled' : ''}>${icon('arrow-up')}</button><button data-reorder="1" data-id="${escapeHtml(task.item_id)}" aria-label="下移" ${index === totalTasks - 1 ? 'disabled' : ''}>${icon('arrow-down')}</button>` : ''}
-        ${successStatus(status) ? `<button data-open-task="${escapeHtml(task.base_dir)}" aria-label="打开目录">${icon('folder')}</button>` : ''}
+        ${successStatus(status) ? `<button data-open-task="${escapeHtml(task.base_dir)}" aria-label="${directoryAction(task.base_dir)}">${icon(isPrivate(task.base_dir) ? 'arrow-up-circle' : 'folder')}</button>` : ''}
+        ${status === 'failed' || status === 'cancelled' ? `<button class="retry-task" data-retry-task="${escapeHtml(task.item_id)}" aria-label="重新加入下载清单" title="重新加入下载清单">${icon('refresh')}</button>` : ''}
         ${active ? `<button class="danger" data-cancel-task="${escapeHtml(task.item_id)}" data-base-dir="${escapeHtml(task.base_dir)}" aria-label="取消任务">${icon('x')}</button>` : ''}
         ${finishedStatus(status) ? `<button class="danger remove-task" data-remove-task="${escapeHtml(task.item_id)}" title="删除任务" aria-label="删除 JM ${escapeHtml(task.item_id)} 的任务记录">${icon('trash')}</button>` : ''}
       </div>
@@ -1298,15 +1188,17 @@
 
   function renderTasks(tasks) {
     const filtered = state.statFilter === 'all' ? tasks
-      : state.statFilter === 'running' ? tasks.filter(t => t.status === 'running' || t.status === 'queued')
+      : state.statFilter === 'running' ? tasks.filter(t => ['running', 'queued', 'stopping'].includes(t.status))
         : state.statFilter === 'success' ? tasks.filter(t => successStatus(t.status))
           : tasks.filter(t => t.status === 'failed' || t.status === 'cancelled');
-    const layoutKey = taskLayoutKey(filtered) + '|' + state.statFilter;
+    const layoutKey = taskLayoutKey(filtered) + '|' + state.statFilter + '|' + Boolean(tasks.length);
     const list = $('#taskList');
     if (!filtered.length) {
       if (renderCache.taskLayout !== layoutKey) {
         renderCache.taskLayout = layoutKey;
-        list.innerHTML = `<div class="empty-state">${tasks.length ? '' : mascotArt('download')}<strong>${tasks.length ? '这个筛选下没有任务' : '队列为空'}</strong><p>${tasks.length ? '点上方统计切换筛选' : '从首页选择喜欢的作品，橙奈帮你放进队列'}</p></div>`;
+        list.innerHTML = tasks.length
+          ? `<div class="empty-state"><strong>没有符合条件的任务</strong><button class="ghost-btn" data-reset-filter>查看全部任务</button></div>`
+          : `<div class="empty-state queue-empty">${mascotArt('download')}<strong>还没有下载任务</strong><p>从首页选择作品，或粘贴作品 ID 批量下载。</p><button class="ghost-btn" data-new-task>${icon('plus')}添加作品</button></div>`;
       }
       bulkLists.tasks?.refresh(filtered, state.statFilter);
       return;
@@ -1323,7 +1215,7 @@
       if (!node) return;
       const status = task.status || 'queued';
       const percent = taskPercent(task);
-      const message = task.message || task.detail || '等待处理';
+      const message = taskMessage(task);
       const totalKnown = task.total_known === false ? '0' : '1';
       if (node.dataset.totalKnown !== totalKnown) node.dataset.totalKnown = totalKnown;
       setText($('.task-title-row span', node), `${statusLabel(status)} · ${taskProgressLabel(task)}`);
@@ -1332,7 +1224,7 @@
       const width = `${percent}%`;
       if (bar && bar.style.width !== width) bar.style.width = width;
     });
-    // 结构、状态和顺序未变时只更新进度，多选状态无需重绘整张列表。
+
   }
 
   async function stopAll() {
@@ -1447,8 +1339,8 @@
       const failed = item.status === 'failed';
       return `<article class="history-item ${failed ? 'failed' : ''}">
         <span class="history-icon">${icon(failed ? 'x' : item.status === 'running' ? 'download' : 'check')}</span>
-        <div class="history-copy"><strong>${escapeHtml(item.title || `作品 ${item.id}`)}</strong><p>JM ${escapeHtml(item.id)} · ${escapeHtml(item.path || '保存目录未知')}</p></div>
-        <div class="history-meta"><time>${formatTime(item.time)}</time><div><button data-history-add="${escapeHtml(item.id)}" data-title="${escapeHtml(item.title || '')}">再下载</button><button data-history-open="${escapeHtml(item.path || '')}">打开</button><button class="history-delete" data-history-delete="${escapeHtml(item.id)}" title="删除记录" aria-label="删除 JM ${escapeHtml(item.id)} 的下载记录">${icon('trash')}</button></div></div>
+        <div class="history-copy"><strong>${escapeHtml(item.title || `作品 ${item.id}`)}</strong><p>JM ${escapeHtml(item.id)} · ${isPrivate(item.path) ? '应用专属目录' : escapeHtml(item.path || '保存目录未知')}</p></div>
+        <div class="history-meta"><time>${formatTime(item.time)}</time><div><button data-history-add="${escapeHtml(item.id)}" data-title="${escapeHtml(item.title || '')}">再下载</button><button data-history-open="${escapeHtml(item.path || '')}">${isPrivate(item.path) ? '导出' : '打开'}</button><button class="history-delete" data-history-delete="${escapeHtml(item.id)}" title="删除记录" aria-label="删除 JM ${escapeHtml(item.id)} 的下载记录">${icon('trash')}</button></div></div>
       </article>`;
     }).join('');
     bulkLists.history?.refresh(items, state.historyFilter);
@@ -1471,14 +1363,16 @@
     const snapshot = event.data?.snapshot || event.snapshot;
     if (snapshot) { state.snapshotEventSerial++; renderSnapshot(snapshot); }
     else loadTasks();
-    if (event.type === 'item_success') toast('下载完成', event.message || `JM ${event.item_id} 已保存`);
+    if (event.type === 'item_success') toast('下载完成', `JM ${event.item_id} 已保存`);
     if (event.type === 'item_failed') toast('任务出现异常', event.message || `JM ${event.item_id} 下载失败`, 'error', 4600);
-    if (event.type === 'finished') toast('本轮任务已结束', event.message || '所有队列任务都已处理');
+    if (event.type === 'finished' && snapshot?.tasks?.length > 1) {
+      const unfinished = snapshot.tasks.filter(task => !successStatus(task.status)).length;
+      toast(unfinished ? `${unfinished} 个任务未完成` : '全部下载完成', unfinished ? '可在下载任务中重新加入清单' : '', unfinished ? 'warning' : 'success');
+    }
   }
 
   function connectWebSocket() {
     clearTimeout(state.reconnectTimer);
-    if (demoMode) { markConnected(true, '演示模式'); return; }
     const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
     const base = conn.base ? conn.base.replace(/^http/, 'ws') : `${scheme}://${location.host}`;
     try {
@@ -1507,14 +1401,12 @@
       setText(pill, online ? '已连接' : '未连接');
     }
     if (detail) setText('#serverStatusDetail', detail);
-    else if (online) setText('#serverStatusDetail', demoMode ? '演示模式：界面完整可用，不连接电脑端' : android ? '应用内置服务运行正常' : '与电脑端服务通信正常');
+    else if (online) setText('#serverStatusDetail', android ? '应用内置服务运行正常' : '与电脑端服务通信正常');
     syncOfflineBanner();
-    syncStorageBanner();
   }
 
-  let bannerDismissed = false;
   function syncOfflineBanner() {
-    if (state.connected || bannerDismissed || demoMode) {
+    if (state.connected) {
       $('#offlineBanner')?.remove();
       return;
     }
@@ -1524,31 +1416,14 @@
     node.className = 'result-state';
     node.innerHTML = android
       ? `<strong>本地服务启动失败</strong><p>完全退出应用后重新打开试试</p>
-         <div class="detail-actions" style="justify-content:center"><button class="ghost-btn" id="bannerRetry">重新加载</button><button class="ghost-btn" id="bannerDemo">演示模式</button></div>`
+         <div class="detail-actions" style="justify-content:center"><button class="ghost-btn" id="bannerRetry">重新加载</button></div>`
       : `<strong>还没有连接到服务</strong><p>到「设置 → 连接」填写服务地址</p>
-         <div class="detail-actions" style="justify-content:center"><button class="ghost-btn" id="bannerRetry">重新加载</button><button class="ghost-btn" id="bannerDemo">演示模式</button></div>`;
+         <div class="detail-actions" style="justify-content:center"><button class="ghost-btn" id="bannerRetry">重新加载</button></div>`;
     const scroll = $('#discoverScroll');
     const anchor = $('.search-entry', scroll);
     if (anchor?.nextElementSibling) scroll.insertBefore(node, anchor.nextElementSibling);
     else scroll.insertBefore(node, scroll.firstElementChild);
-    $('#bannerDemo').onclick = () => { location.search = '?demo'; };
     $('#bannerRetry').onclick = () => location.reload();
-  }
-
-  /* Android 上要保存到公共目录，需要「所有文件访问」权限，这里给一次明确的引导。 */
-  function syncStorageBanner() {
-    if (!android || window.__JMDOWNLOAD_STORAGE__ !== false) { $('#storageBanner')?.remove(); return; }
-    if ($('#storageBanner') || !state.connected) return;
-    const node = document.createElement('div');
-    node.id = 'storageBanner';
-    node.className = 'result-state';
-    node.innerHTML = `<strong>需要存储权限</strong><p>否则漫画只能存到应用私有目录</p>
-      <div class="detail-actions" style="justify-content:center"><button class="ghost-btn" id="storageGrant">去授权</button></div>`;
-    const scroll = $('#discoverScroll');
-    const anchor = $('.search-entry', scroll);
-    if (anchor?.nextElementSibling) scroll.insertBefore(node, anchor.nextElementSibling);
-    else scroll.insertBefore(node, scroll.firstElementChild);
-    $('#storageGrant').onclick = () => nativeCall('request-storage');
   }
 
   /* ───────────────────────── 下拉刷新 ───────────────────────── */
@@ -1731,7 +1606,7 @@
       if (!task) return null;
       const actions = [];
       if (task.status === 'queued') actions.push({ label: '移到队首', icon: 'arrow-up', run: () => reorderTask(task.item_id, -1) });
-      if (successStatus(task.status)) actions.push({ label: '打开目录', icon: 'folder', run: () => openDirectory(task.base_dir) });
+      if (successStatus(task.status)) actions.push({ label: directoryAction(task.base_dir), icon: 'folder', run: () => openDirectory(task.base_dir) });
       if (task.status === 'running' || task.status === 'queued') actions.push({ label: '取消任务', icon: 'x', danger: true, run: () => cancelTask(task.item_id, task.base_dir) });
       return { title: `JM ${task.item_id}`, actions };
     });
@@ -1773,6 +1648,9 @@
   /* ───────────────────────── 事件绑定 ───────────────────────── */
 
   function bindEvents() {
+    $('#selectedList').addEventListener('error', event => {
+      if (event.target.matches('.selected-thumb')) event.target.hidden = true;
+    }, true);
     $('#detailContent').addEventListener('click', event => {
       const tag = event.target.closest('[data-search-tag]');
       if (tag) searchTag(tag.dataset.searchTag);
@@ -1912,6 +1790,7 @@
     $('#plannerToggleTop').addEventListener('click', () => openSheet($('#plannerSheet')));
     $('#floatingPlanButton').addEventListener('click', () => openSheet($('#plannerSheet')));
     $('#emptyBatchButton').addEventListener('click', openBatch);
+    $('#addIdsButton').addEventListener('click', openBatch);
     $('#selectedList').addEventListener('click', event => {
       const button = event.target.closest('[data-remove-selected]');
       if (button) toggleSelected(button.dataset.removeSelected);
@@ -1936,9 +1815,12 @@
     $('#settingsOpenPath').addEventListener('click', () => openDirectory());
     $('#plannerOpenPath').addEventListener('click', () => openDirectory());
 
-    /* 电脑端目录选择 */
-    $('#folderBrowse').addEventListener('click', () => openFolderPicker('planner'));
-    $('#folderUse').addEventListener('click', applyFolderPick);
+    /* 保存位置 */
+    $('#folderBrowse').addEventListener('click', openFolderPicker);
+    $('#settingsBrowse').addEventListener('click', openFolderPicker);
+    $('#folderUse').addEventListener('click', () => chooseDirectory($('#folderPath').value.trim()));
+    $('#usePrivate').addEventListener('click', () => chooseDirectory(privateDir));
+    $('#storageGrant').addEventListener('click', () => nativeCall('request-storage'));
     $('#folderUp').addEventListener('click', () => {
       const current = $('#folderPath').value.trim();
       const parent = current.replace(/[\\/][^\\/]*$/, '');
@@ -1966,17 +1848,35 @@
     $('#queueSegments').addEventListener('click', event => {
       const button = event.target.closest('[data-queue-panel]');
       if (!button) return;
-      $$('#queueSegments button').forEach(node => node.classList.toggle('is-active', node === button));
+      $$('#queueSegments button').forEach(node => {
+        node.classList.toggle('is-active', node === button);
+        node.setAttribute('aria-pressed', String(node === button));
+      });
+      $('#screen-queue .screen-scroll').scrollTop = 0;
+      $('.stats-strip').hidden = button.dataset.queuePanel !== 'tasks';
       $('#queuePanelTasks').hidden = button.dataset.queuePanel !== 'tasks';
       $('#queuePanelLogs').hidden = button.dataset.queuePanel !== 'logs';
     });
     $$('[data-stat-filter]').forEach(button => button.addEventListener('click', () => {
       state.statFilter = state.statFilter === button.dataset.statFilter && button.dataset.statFilter !== 'all' ? 'all' : button.dataset.statFilter;
-      $$('[data-stat-filter]').forEach(node => node.classList.toggle('is-active', node.dataset.statFilter === state.statFilter));
+      $$('[data-stat-filter]').forEach(node => {
+        node.classList.toggle('is-active', node.dataset.statFilter === state.statFilter);
+        node.setAttribute('aria-pressed', String(node.dataset.statFilter === state.statFilter));
+      });
       renderCache.taskLayout = null;
       renderTasks(state.snapshot.tasks || []);
     }));
+    $('#newTaskButton').addEventListener('click', () => state.selected.size ? openSheet($('#plannerSheet')) : openBatch());
     $('#taskList').addEventListener('click', event => {
+      if (event.target.closest('[data-reset-filter]')) { $('[data-stat-filter=all]').click(); return; }
+      if (event.target.closest('[data-new-task]')) { $('#newTaskButton').click(); return; }
+      const retry = event.target.closest('[data-retry-task]');
+      if (retry) {
+        const id = retry.dataset.retryTask;
+        if (!state.selected.has(id)) toggleSelected(id, state.history.find(item => String(item.id) === id));
+        openSheet($('#plannerSheet'));
+        return;
+      }
       const remove = event.target.closest('[data-remove-task]'); if (remove) { deleteTask(remove.dataset.removeTask); return; }
       if (premiumState.longPressAt > 0 && performance.now() - premiumState.longPressAt < 800) { event.preventDefault(); return; }
       const cancel = event.target.closest('[data-cancel-task]');
@@ -2016,7 +1916,7 @@
       const base = $('#serverUrlInput').value, token = $('#serverTokenInput').value;
       setConnectionTarget(base, token);
       toast('正在测试连接…', '', 'warning', 1400);
-      await bootstrap();
+      location.reload();
     });
 
     matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
@@ -2048,7 +1948,9 @@
     if (android) {
       $('#serverGroup').hidden = true;
       $('#folderUp').hidden = true;
-      setText('#settingsPathHint', '下载目录在手机的公共存储里');
+      $('#pathInput').hidden = true;
+      $('#settingsBrowse').hidden = false;
+      setText('#folderTitle', '选择保存位置');
     }
     try {
       await api('/api/session');
@@ -2059,7 +1961,7 @@
     connectWebSocket();
     const readerReady = window.JMReader.init({
       api, apiRaw, icon, escapeHtml, toast, coverUrl, token: () => conn.token,
-      demoMode, demoImage: demoImageResponse, nativeCall, android, mascotArt,
+      nativeCall, android, mascotArt,
       closeSheets: closeAllSheets, closeTopSheet, openSheet, hasSheets: () => openSheets.length > 0,
       showView, onShelfChanged:refreshFavoriteState, currentView: () => state.view,
       applyTheme, toggleTheme, addDownload: book => {
@@ -2082,7 +1984,7 @@
     setInterval(() => {
       if (document.hidden) return;
       const socketOpen = state.ws && state.ws.readyState === WebSocket.OPEN;
-      if (demoMode || !socketOpen) loadTasks();
+      if (!socketOpen) loadTasks();
     }, 4000);
   }
 

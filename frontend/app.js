@@ -5,7 +5,6 @@
   const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
   const token = window.__JMDOWNLOAD_TOKEN__ || '';
   const desktopMode = !!window.__JMDOWNLOAD_DESKTOP__;
-  const demoMode = new URLSearchParams(location.search).has('demo');
   const store = await window.openJmUiStore();
 
   const defaultConfig = {
@@ -13,13 +12,6 @@
     photo_threads: 1, image_threads: 5, album_threads: 1, filename_lang: 'traditional',
     auto_path: true, default_base_dir: 'C:\\JMDownLoad'
   };
-
-  const demoAlbums = [
-    ['438320', '夏日漫游指南', 1], ['422116', '午夜书店的来客', 2], ['397805', '和风小镇散步日记', 3],
-    ['451928', '雨后的玻璃花房', 4], ['375214', '週末限定的秘密旅行', 5], ['469133', '琥珀色的午後时光', 6],
-    ['408762', '城市边缘的观星者', 7], ['463501', '白昼梦与蓝色信箱', 8], ['349872', '沿海公路慢慢走', 9],
-    ['470226', '风从庭院里经过', 10], ['389410', '咖啡冷掉以前', 11], ['456708', '昨日重现的唱片店', 12]
-  ].map(([id, title, rank]) => ({ id, title, rank }));
 
   const searchSortLabels = { mr:'最新发布', mv:'浏览最多', mp:'页数最多', tf:'收藏最多' };
   const searchTimeLabels = { a:'全部时间', t:'今天', w:'本周', m:'本月' };
@@ -31,9 +23,9 @@
     layout: store.get('jm-layout-v1', 'grid') === 'list' ? 'list' : 'grid',
     searchSort: searchSortLabels[savedSearchSort] ? savedSearchSort : 'mr',
     searchTime: searchTimeLabels[savedSearchTime] ? savedSearchTime : 'a',
-    items: [], selected: new Map(), config: { ...defaultConfig }, snapshot: { running: false, stopping: false, tasks: [], last_success_ids: [], last_failed_ids: [] },
+    items: [], selected: store.downloadDraft(), starting: false, config: { ...defaultConfig }, snapshot: { running: false, stopping: false, tasks: [], last_success_ids: [], last_failed_ids: [] },
     logs: store.get('jm-logs-v2', []), history: store.get('jm-history-v2', []), recent: store.get('jm-recent-v2', []),
-    historyDismissed: store.get('jm-history-dismissed-v1', {}), historyFilter: 'all', saveTimer: 0, ws: null, reconnectTimer: 0, online: false, requestSerial: 0,
+    historyDismissed: store.get('jm-history-dismissed-v1', {}), historyFilter: 'all', ws: null, reconnectTimer: 0, online: false, requestSerial: 0,
     tasksLoading: false, snapshotEventSerial: 0, resultController: null, detailSerial: 0, detailController: null, eventSequence: 0, historyTerminalCache: new Map()
   };
 
@@ -47,12 +39,12 @@
 
   const icon = name => `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
   const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', "'":'&#39;', '"':'&quot;' }[ch]));
-  const mascotArt = (scene = 'reading') => `<img class="mascot-art" src="brand/mascot-${scene}.webp" width="144" height="144" alt="" decoding="async">`;
+  const mascotArt = (scene = 'reading') => `<img class="mascot-art" src="../shared/brand/mascot-${scene}.webp" width="144" height="144" alt="" decoding="async">`;
   const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || min));
   const statusLabel = status => ({ queued:'等待中', running:'下载中', success:'已完成', completed:'已完成', failed:'异常', cancelled:'已取消', stopping:'正在停止' }[status] || status || '等待中');
   const successStatus = status => status === 'success' || status === 'completed' || status === 'done';
   const finishedStatus = status => successStatus(status) || status === 'failed' || status === 'cancelled';
-  const coverUrl = id => demoMode ? `brand/demo-cover-${(Math.max(0, demoAlbums.findIndex(item => item.id === String(id))) % 8) + 1}.svg` : `/api/cover/${encodeURIComponent(id)}${token ? `?token=${encodeURIComponent(token)}` : ''}`;
+  const coverUrl = id => `/api/cover/${encodeURIComponent(id)}${token ? `?token=${encodeURIComponent(token)}` : ''}`;
   const setText = (target, value) => {
     const node = typeof target === 'string' ? $(target) : target;
     const next = String(value ?? '');
@@ -64,7 +56,6 @@
   };
 
   async function api(path, options = {}) {
-    if (demoMode) return demoApi(path, options);
     const headers = new Headers(options.headers || {});
     if (token) headers.set('Authorization', `Bearer ${token}`);
     if (options.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
@@ -73,63 +64,6 @@
     try { payload = await response.json(); } catch {}
     if (!response.ok) throw new Error(payload?.detail || `请求失败（${response.status}）`);
     return payload;
-  }
-
-  const demoFavoriteIds = new Set();
-  async function demoApi(path, options = {}) {
-    if (path === '/api/reader/favorites' && (options.method || 'GET') === 'GET') return { ids:[...demoFavoriteIds] };
-    if (path === '/api/reader/favorites') {
-      const body = JSON.parse(options.body || '{}');
-      const ids = [...new Set(body.ids || [])].map(String), changed = [];
-      ids.forEach(id => {
-        if (demoFavoriteIds.has(id) !== body.favorite) changed.push(id);
-        if (body.favorite) demoFavoriteIds.add(id); else demoFavoriteIds.delete(id);
-      });
-      return { succeeded:ids, changed, failed:[] };
-    }
-    if (path.startsWith('/api/reader/favorites/')) {
-      const id = decodeURIComponent(path.split('/').pop()), body = JSON.parse(options.body || '{}');
-      if (body.favorite) demoFavoriteIds.add(id); else demoFavoriteIds.delete(id);
-      return { id, favorite:!!body.favorite };
-    }
-
-    await new Promise(resolve => setTimeout(resolve, path.includes('tasks') ? 80 : 420));
-    if (path === '/api/config') {
-      if ((options.method || 'GET') === 'PUT') {
-        state.config = { ...state.config, ...JSON.parse(options.body || '{}') };
-        return state.config;
-      }
-      return { ...defaultConfig, base_dir: 'D:\\Library\\JMDownLoad', default_base_dir: 'D:\\Library\\JMDownLoad' };
-    }
-    if (path.startsWith('/api/ranking')) return { items: demoAlbums };
-    if (path.startsWith('/api/search')) {
-      const params = new URL(path, 'http://demo').searchParams;
-      const q = params.get('q') || '';
-      const sort = params.get('sort') || 'mr';
-      const time = params.get('time') || 'a';
-      let items = demoAlbums.filter(x => x.title.includes(q) || x.id.includes(q)).map(x => ({ ...x, rank: null }));
-      if (sort !== 'mr') items = [...items].reverse();
-      return { items, page: 1, sort, time, has_next: false };
-    }
-    if (path.startsWith('/api/album/')) {
-      const id = decodeURIComponent(path.split('/').pop());
-      const item = demoAlbums.find(x => x.id === id) || { id, title: `作品 ${id}` };
-      return { ...item, author: '示例作者', tags: ['剧情', '日常', '彩色'], page_count: 128 };
-    }
-    if (path === '/api/tasks' || path === '/health') return state.snapshot;
-    if (path === '/api/download') {
-      const body = JSON.parse(options.body || '{}');
-      state.snapshot = {
-        running: true, stopping: false, current_item_id: body.ids[0], last_success_ids: [], last_failed_ids: [],
-        tasks: body.ids.map((id, index) => ({ item_id: id, status: index === 0 ? 'running' : 'queued', base_dir: body.base_dir, message: index === 0 ? '正在准备章节信息' : '等待前序任务', progress: index === 0 ? 28 : 0, total: 100, detail: '' }))
-      };
-      setTimeout(() => renderSnapshot(state.snapshot), 50);
-      return { started: true, ids: body.ids };
-    }
-    if (path === '/api/download/stop') { state.snapshot.running = false; state.snapshot.stopping = true; return { stopping: true }; }
-    if (path.startsWith('/api/download/cancel/')) return { cancelled: true };
-    if (path === '/api/download/reorder') return { reordered: true };
-    return {};
   }
 
   function setConnection(mode, text) {
@@ -363,7 +297,6 @@
       if(current.serial!==state.requestSerial || error.name==='AbortError')return;
       if(!existing.length)showResultState('榜单加载失败',error.message);
       else $('#contentSubtitle').textContent='显示上次结果 · 暂时未能更新';
-      toast('榜单暂时无法更新',error.message,'warning');
     }
   }
   async function search(query, append=false) {
@@ -483,13 +416,14 @@
     $('#selectionEmpty').hidden = count > 0;
     $('#selectedList').hidden = count === 0;
     $('#clearSelectedButton').style.visibility = count ? 'visible' : 'hidden';
-    $('#startDownloadButton').disabled = count === 0 || state.snapshot.running;
+    $('#startDownloadButton').disabled = count === 0 || state.snapshot.running || state.starting;
     syncFavoriteButton();
     setText('#downloadHint', state.snapshot.running ? '当前有任务正在执行' : count ? `将下载 ${count} 个作品到所选目录` : '选择作品后即可开始');
 
     const itemKey = JSON.stringify(items.map(item => [String(item.id), item.title || `作品 ${item.id}`]));
     if (renderCache.selectionItems === itemKey) return;
     renderCache.selectionItems = itemKey;
+    store.set('jm-draft-v1', items);
     $('#selectedList').innerHTML = items.map(item => {
       const src = coverUrl(item.id);
       return `<div class="selected-item">
@@ -501,29 +435,11 @@
     bulkLists.selected?.refresh(items);
   }
 
-  function parseIds(text) {
-    const source = String(text || '');
-    const pattern = /(?:\b([pP])\s*|\b(?:JM)\s*|\/(photo|chapter|album)\/)?(\d{3,})\b/gi;
-    const ids = [];
-    for (const match of source.matchAll(pattern)) {
-      const [, photoPrefix, route, digits] = match;
-      const isPhoto = Boolean(photoPrefix) || /^(photo|chapter)$/i.test(route || '');
-      ids.push(`${isPhoto ? 'p' : ''}${digits}`);
-    }
-    return [...new Set(ids)].slice(0, 200);
-  }
-
   function openBatchModal() {
     $('#batchTextarea').value = '';
     updateBatchPreview();
     openModal($('#batchModal'));
     setTimeout(() => $('#batchTextarea').focus(), 80);
-  }
-
-  function updateBatchPreview() {
-    const ids = parseIds($('#batchTextarea').value);
-    $('#batchPreview').innerHTML = `<span>${ids.length ? `已识别：${ids.slice(0, 4).join('、')}${ids.length > 4 ? '…' : ''}` : '等待输入'}</span><strong>${ids.length} 个有效 ID</strong>`;
-    $('#confirmBatchButton').disabled = ids.length === 0;
   }
 
   function confirmBatch() {
@@ -539,7 +455,7 @@
     bumpBadge('#floatingPlanCount');
     closeModals();
     openPlanner();
-    toast('已加入下载清单', `新增 ${added} 个，共 ${state.selected.size} 个作品`);
+    if (!added) toast('这些作品已在清单中', '', 'warning');
   }
 
   function searchTag(tag) {
@@ -850,27 +766,13 @@
     node.lastChild.textContent = text;
   }
 
+  const { save: saveConfig, schedule: scheduleSave, parseIds, updateBatchPreview } = window.createDownloadForm({
+    read: readConfigFromForm, apply: applyConfigToForm, api, status: setSaveState, toast
+  });
+
   function queueConfigSave() {
     state.config = readConfigFromForm();
-    setSaveState('saving', '正在保存…');
-    clearTimeout(state.saveTimer);
-    state.saveTimer = setTimeout(() => saveConfig(false).catch(() => {}), 480);
-  }
-
-  async function saveConfig(showFeedback = false) {
-    clearTimeout(state.saveTimer);
-    state.config = readConfigFromForm();
-    try {
-      const saved = await api('/api/config', { method: 'PUT', body: JSON.stringify(state.config) });
-      applyConfigToForm(saved);
-      setSaveState('saved', '设置已同步');
-      if (showFeedback) toast('设置已保存');
-      return saved;
-    } catch (error) {
-      setSaveState('error', '保存失败，稍后重试');
-      if (showFeedback) toast('设置保存失败', error.message, 'error');
-      throw error;
-    }
+    scheduleSave();
   }
 
   const bridgeRequests = new Map();
@@ -884,7 +786,6 @@
 
   function bridgeCall(type, payload = {}) {
     if (!desktopMode || !window.chrome?.webview) {
-      if (demoMode) return Promise.resolve(type === 'selectDirectory' ? { cancelled: false, path: 'D:\\Library\\JMDownLoad' } : payload);
       return Promise.reject(new Error('桌面桥接尚未就绪'));
     }
     const id = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -917,25 +818,36 @@
 
   async function startDownload() {
     const ids = [...state.selected.keys()];
-    if (!ids.length || state.snapshot.running) return;
+    if (!ids.length || state.snapshot.running || state.starting) return;
+    state.starting = true;
+    const previousRun = state.snapshot.run_id;
     const button = $('#startDownloadButton');
     button.disabled = true;
     button.querySelector('b').textContent = '正在创建任务…';
     try {
       const config = await saveConfig(false);
       await api('/api/download', { method: 'POST', body: JSON.stringify({ ...config, ids }) });
-      ids.forEach(id => upsertHistory({ id, title: state.selected.get(id)?.title || `作品 ${id}`, status: 'running', path: config.base_dir, time: new Date().toISOString() }));
-      state.selected.clear();
+      for (const id of ids) {
+        // A small local export can finish over WebSocket before the POST returns.
+        const task = state.snapshot.run_id !== previousRun && state.snapshot.tasks.find(t => String(t.item_id) === id);
+        const status = task && finishedStatus(task.status) ? (successStatus(task.status) ? 'success' : 'failed') : 'running';
+        upsertHistory({ id, title: state.selected.get(id)?.title || `作品 ${id}`, status, path: task?.base_dir || config.base_dir, time: new Date().toISOString() });
+        state.selected.delete(id);
+      }
       renderSelection();
       syncAlbumSelection();
       closePlanner();
       showView('queue');
       await loadTasks();
-      toast('任务已加入队列', `共 ${ids.length} 个作品，下载会在后台持续进行`);
+      if (state.snapshot.running) toast('任务已加入队列', `共 ${ids.length} 个作品`);
     } catch (error) {
       toast('任务创建失败', error.message, 'error');
       button.disabled = false;
-    } finally { button.querySelector('b').textContent = '开始下载'; }
+    } finally {
+      state.starting = false;
+      renderSelection();
+      button.querySelector('b').textContent = '开始下载';
+    }
   }
 
   async function loadTasks() {
@@ -946,7 +858,7 @@
       const snapshot = await api('/api/tasks');
       if (eventSerial !== state.snapshotEventSerial) return;
       renderSnapshot(snapshot);
-      setConnection('online', demoMode ? '演示模式' : '服务已连接');
+      setConnection('online', '服务已连接');
     } catch (error) {
       setConnection('offline', '连接异常');
       if (state.view === 'queue') toast('任务状态刷新失败', error.message, 'error');
@@ -961,7 +873,7 @@
     const tasks = state.snapshot.tasks || [];
     const success = tasks.filter(task => successStatus(task.status)).length;
     const failed = tasks.filter(task => task.status === 'failed' || task.status === 'cancelled').length;
-    const running = tasks.filter(task => task.status === 'running').length;
+    const running = tasks.filter(task => ['queued', 'running', 'stopping'].includes(task.status)).length;
     setText('#statTotal', tasks.length);
     setText('#statRunning', running);
     setText('#statSuccess', success);
@@ -1002,19 +914,25 @@
     ].join('\u0000')).join('\u0001');
   }
 
+  function taskMessage(task) {
+    return task.status === 'running' && task.detail && task.total > 0
+      ? `${task.detail} · ${task.progress || 0} / ${task.total} 页` : task.message || task.detail || '等待处理';
+  }
+
   function taskMarkup(task, index, totalTasks) {
     const status = task.status || 'queued';
     const percent = taskPercent(task);
     const statusIcon = successStatus(status) ? 'check' : status === 'failed' || status === 'cancelled' ? 'x' : status === 'running' ? 'download' : 'clock';
     const queued = status === 'queued';
     const active = queued || status === 'running';
-    const message = task.message || task.detail || '等待处理';
+    const message = taskMessage(task);
     return `<article class="task-item is-${escapeHtml(status)}" data-task="${escapeHtml(task.item_id)}" data-total-known="${task.total_known === false ? '0' : '1'}">
       <span class="task-status-icon">${icon(statusIcon)}</span>
       <div class="task-main"><div class="task-title-row"><strong>JM ${escapeHtml(task.item_id)}</strong><span>${statusLabel(status)} · ${taskProgressLabel(task)}</span></div><p title="${escapeHtml(task.detail || task.message)}">${escapeHtml(message)}</p><div class="progress-track"><i style="width:${percent}%"></i></div></div>
       <div class="task-actions">
         ${queued ? `<button data-reorder="-1" data-id="${escapeHtml(task.item_id)}" title="上移" ${index === 0 ? 'disabled' : ''}>${icon('arrow-up')}</button><button data-reorder="1" data-id="${escapeHtml(task.item_id)}" title="下移" ${index === totalTasks - 1 ? 'disabled' : ''}>${icon('arrow-down')}</button>` : ''}
         ${successStatus(status) ? `<button data-open-task="${escapeHtml(task.base_dir)}" title="打开目录">${icon('folder')}</button>` : ''}
+        ${status === 'failed' || status === 'cancelled' ? `<button class="retry-task" data-retry-task="${escapeHtml(task.item_id)}" aria-label="重新加入下载清单" title="重新加入下载清单">${icon('refresh')}</button>` : ''}
         ${active ? `<button class="danger" data-cancel-task="${escapeHtml(task.item_id)}" data-base-dir="${escapeHtml(task.base_dir)}" title="取消任务">${icon('x')}</button>` : ''}
         ${finishedStatus(status) ? `<button class="danger remove-task" data-remove-task="${escapeHtml(task.item_id)}" title="删除任务" aria-label="删除 JM ${escapeHtml(task.item_id)} 的任务记录">${icon('trash')}</button>` : ''}
       </div>
@@ -1026,7 +944,7 @@
     const list = $('#taskList');
     if (!tasks.length) {
       if (renderCache.taskLayout !== layoutKey) {
-        list.innerHTML = `<div class="empty-state">${mascotArt('download')}<strong>队列很安静</strong><p>从“发现”页面选择作品，任务会按顺序出现在这里。</p></div>`;
+        list.innerHTML = `<div class="empty-state">${mascotArt('download')}<strong>还没有下载任务</strong><p>在发现页选择作品，或直接添加作品 ID。</p><button class="secondary-button" data-new-task>${icon('plus')}添加作品</button></div>`;
         renderCache.taskLayout = layoutKey;
       }
       bulkLists.tasks?.refresh(tasks);
@@ -1046,7 +964,7 @@
       if (!node) return;
       const status = task.status || 'queued';
       const percent = taskPercent(task);
-      const message = task.message || task.detail || '等待处理';
+      const message = taskMessage(task);
       node.dataset.totalKnown = task.total_known === false ? '0' : '1';
       setText($('.task-title-row span', node), `${statusLabel(status)} · ${taskProgressLabel(task)}`);
       const detail = $('.task-main p', node);
@@ -1056,7 +974,6 @@
       const width = `${percent}%`;
       if (bar && bar.style.width !== width) bar.style.width = width;
     });
-    bulkLists.tasks?.refresh(tasks);
   }
 
   async function stopAll() {
@@ -1117,7 +1034,7 @@
     renderCache.logs = logKey;
     if (!state.logs.length) {
       bulkLists.logs?.refresh([]);
-      $('#logList').innerHTML = `<div class="empty-state">${mascotArt('history')}<strong>暂无活动</strong><p>下载开始后，关键进度和异常会显示在这里。</p></div>`;
+      $('#logList').innerHTML = `<div class="empty-state">${icon('clock')}<strong>暂无活动</strong><p>下载开始后，关键进度和异常会显示在这里。</p></div>`;
       return;
     }
     $('#logList').innerHTML = state.logs.map(entry => `<div class="log-entry ${String(entry.level).toLowerCase()}"><i class="log-dot"></i><div><p>${escapeHtml(entry.message)}</p><time>${formatTime(entry.time)}${entry.item_id ? ` · JM ${escapeHtml(entry.item_id)}` : ''}</time></div></div>`).join('');
@@ -1198,12 +1115,14 @@
     else loadTasks();
     if (event.type === 'item_success') toast('下载完成', event.message || `JM ${event.item_id} 已保存`);
     if (event.type === 'item_failed') toast('任务出现异常', event.message || `JM ${event.item_id} 下载失败`, 'error', 5000);
-    if (event.type === 'finished') toast('本轮任务已结束', event.message || '所有队列任务都已处理');
+    if (event.type === 'finished' && snapshot?.tasks?.length > 1) {
+      const unfinished = snapshot.tasks.filter(task => !successStatus(task.status)).length;
+      toast(unfinished ? `${unfinished} 个任务未完成` : '全部下载完成', unfinished ? '可在下载任务中重新加入清单' : '', unfinished ? 'warning' : 'success');
+    }
   }
 
   function connectWebSocket() {
     clearTimeout(state.reconnectTimer);
-    if (demoMode) { setConnection('online', '演示模式'); return; }
     if (!token) { setConnection('offline', '等待桌面服务'); return; }
     try {
       const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
@@ -1312,7 +1231,16 @@
     $('#stopAllButton').addEventListener('click', stopAll);
     $('#clearLogsButton').addEventListener('click', () => confirmClear('清空所有活动记录？', () => deleteLogs([...state.logs])));
 
+    $('#newTaskButton').addEventListener('click', openBatchModal);
     $('#taskList').addEventListener('click', event => {
+      if (event.target.closest('[data-new-task]')) { $('#newTaskButton').click(); return; }
+      const retry = event.target.closest('[data-retry-task]');
+      if (retry) {
+        const id = retry.dataset.retryTask;
+        if (!state.selected.has(id)) toggleSelected(id, state.history.find(item => String(item.id) === id));
+        openPlanner();
+        return;
+      }
       const remove = event.target.closest('[data-remove-task]'); if (remove) { deleteTask(remove.dataset.removeTask); return; }
       const cancel = event.target.closest('[data-cancel-task]'); if (cancel) { cancelTask(cancel.dataset.cancelTask, cancel.dataset.baseDir); return; }
       const reorder = event.target.closest('[data-reorder]'); if (reorder) { reorderTask(reorder.dataset.id, reorder.dataset.reorder); return; }
@@ -1391,7 +1319,7 @@
     setInterval(() => {
       if (document.hidden) return;
       const socketOpen = state.ws && state.ws.readyState === WebSocket.OPEN;
-      if (demoMode || !socketOpen) loadTasks();
+      if (!socketOpen) loadTasks();
     }, 4500);
   }
 

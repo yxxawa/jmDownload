@@ -10,11 +10,11 @@ public sealed class AppConfigStore
     private static readonly HashSet<string> PdfModes = ["merged", "chapters"];
     private readonly object _lock = new();
 
-    public AppConfigStore(string appDataRoot)
+    public AppConfigStore(string appDataRoot, string? defaultDownloadDir = null)
     {
         AppDataRoot = appDataRoot;
         ConfigPath = Path.Combine(AppDataRoot, "config.json");
-        DefaultDownloadDir = Path.Combine(ResolveExecutableDirectory(), "JMDownLoad");
+        DefaultDownloadDir = defaultDownloadDir ?? Path.Combine(ResolveExecutableDirectory(), "JMDownLoad");
         LegacyDefaultDownloadDir = Path.Combine(AppDataRoot, "JMDownLoad");
     }
 

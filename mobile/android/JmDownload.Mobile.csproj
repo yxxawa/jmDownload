@@ -10,8 +10,8 @@
     <AssemblyName>JmDownload</AssemblyName>
 
     <ApplicationId>com.jmd.mobile</ApplicationId>
-    <ApplicationVersion>11</ApplicationVersion>
-    <ApplicationDisplayVersion>1.3.6</ApplicationDisplayVersion>
+    <ApplicationVersion>12</ApplicationVersion>
+    <ApplicationDisplayVersion>1.3.7</ApplicationDisplayVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
 
     <AndroidUseAapt2>true</AndroidUseAapt2>
@@ -28,16 +28,22 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
 
-  <!--
-    复用电脑端 NativeBackend 的源码：搜索、作品详情、图片还原、下载队列、
-    ZIP/PDF 导出、书架与阅读进度全部与电脑端是同一份实现。
-    只有这两个文件依赖桌面平台，在 Backend/ 下各有一份 Android 实现：
-      · JmImageDecoder —— 用 Android.Graphics.Bitmap 代替 WPF 的 BitmapSource
-      · ArtifactTools   —— 用 android.icu 的繁简转换代替 kernel32 的 LCMapStringEx
-  -->
+  <PropertyGroup Condition="'$(LocalPreview)' == 'true'">
+    <ApplicationId>com.jmd.mobile.preview</ApplicationId>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(AndroidDownloadCheck)' == 'true'">
+    <ApplicationId>com.jmd.mobile.check</ApplicationId>
+    <DefineConstants>$(DefineConstants);ANDROID_DOWNLOAD_CHECK</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(AndroidDownloadCheck)' == 'true'">
+    <Compile Include="..\..\tests\android\DownloadCheck.cs" />
+  </ItemGroup>
+
+  <Import Project="..\..\shared\WebAssets.props" />
+  <!-- Only the image decoder needs a separate implementation on Android. -->
   <ItemGroup>
     <Compile Include="..\..\NativeBackend\*.cs"
-             Exclude="..\..\NativeBackend\ArtifactTools.cs;..\..\NativeBackend\JmImageDecoder.cs"
+             Exclude="..\..\NativeBackend\JmImageDecoder.cs"
              Link="Backend\Native\%(Filename)%(Extension)" />
   </ItemGroup>
 
@@ -45,9 +51,7 @@
        显式列出每个目录，避免 Windows 上 %(RecursiveDir) 的反斜杠污染资源名。 -->
   <ItemGroup>
     <EmbeddedResource Include="..\frontend\*.*" LogicalName="frontend/%(Filename)%(Extension)" />
-    <!-- 原始头像只供构建图标使用；运行时用 brand-avatar.webp，不重复打包大图源文件。 -->
-    <EmbeddedResource Include="..\frontend\icons\*.*"
-                      Exclude="..\frontend\icons\build-icons.mjs;..\frontend\icons\icon.ico;..\frontend\icons\brand-avatar.png;..\frontend\icons\icon.svg"
+    <EmbeddedResource Include="..\frontend\icons\*.png"
                       LogicalName="frontend/icons/%(Filename)%(Extension)" />
   </ItemGroup>
 

@@ -4,14 +4,13 @@
 
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-  <uses-permission android:name="android.permission.WAKE_LOCK" />
   <uses-permission android:name="android.permission.VIBRATE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
   <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
-  <!-- 允许把漫画保存到用户自己选的目录；这是本机文件管理器类应用的常规能力。 -->
+  <!-- 仅用户主动选择直接写入公共路径时使用。默认目录和系统文件夹导出均不需要。 -->
   <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
                    tools:ignore="ScopedStorage" />
 

@@ -1019,7 +1019,7 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border: 2px s
 }
 .task-item.is-success .progress-track i { background: var(--success); }
 .task-item.is-failed .progress-track i { background: var(--danger); }
-.task-item[data-total-known="0"] .progress-track i {
+.task-item.is-running[data-total-known="0"] .progress-track i {
   width: 34% !important;
   background: linear-gradient(90deg, var(--accent), transparent);
   animation: indet 1.15s var(--ease) infinite;
@@ -1209,7 +1209,6 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border: 2px s
   transform: translate3d(0, 102%, 0);
   transition: transform var(--dur-slow) var(--ease-sheet);
   will-change: transform;
-  touch-action: none;
 }
 .sheet[hidden] { display: none; }
 .sheet.is-open { transform: none; }
@@ -1453,6 +1452,12 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border: 2px s
   resize: none;
   outline: 0;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+@media (max-height: 540px) {
+  #batchTextarea { min-height: 68px; height: clamp(68px, 24dvh, 112px); }
+  #batchSheet .sheet-grip, #batchSheet .sheet-note { display: none; }
+  #batchSheet .sheet-body { padding-block: 8px; }
+  #batchSheet .batch-preview { margin-top: 6px; padding-block: 5px; }
 }
 #batchTextarea:focus { box-shadow: 0 0 0 2px var(--accent); }
 
@@ -1705,7 +1710,7 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border: 2px s
 
 /* ───────────────────────── 统计筛选态 ───────────────────────── */
 
-.stat.is-active { box-shadow: 0 0 0 1.6px var(--accent); }
+.stat:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ───────────────────────── 无障碍 / 动效偏好 ───────────────────────── */
 

@@ -102,14 +102,14 @@ public static class JmImageDecoder
     /// <summary>只读图片头，不分配整张位图。</summary>
     private static (int Width, int Height) Probe(byte[] data)
     {
-        var options = new BitmapFactory.Options { InJustDecodeBounds = true };
+        using var options = new BitmapFactory.Options { InJustDecodeBounds = true };
         BitmapFactory.DecodeByteArray(data, 0, data.Length, options);
         return (options.OutWidth, options.OutHeight);
     }
 
     private static Bitmap? Decode(byte[] data)
     {
-        var options = new BitmapFactory.Options { InPreferredConfig = Bitmap.Config.Argb8888 };
+        using var options = new BitmapFactory.Options { InPreferredConfig = Bitmap.Config.Argb8888 };
         var bitmap = BitmapFactory.DecodeByteArray(data, 0, data.Length, options);
         if (bitmap is null) return null;
         if (Build.VERSION.SdkInt >= BuildVersionCodes.O && bitmap.GetConfig() == Bitmap.Config.Hardware)
@@ -127,14 +127,15 @@ public static class JmImageDecoder
     {
         var width = source.Width;
         var height = source.Height;
+        if (segments <= 1 || height < segments) return null;
         var move = height / segments;
-        if (segments <= 1 || move <= 0) return null;
 
         var over = height % segments;
         var result = Bitmap.CreateBitmap(width, height, Bitmap.Config.Argb8888!);
         if (result is null) return null;
 
-        var buffer = new int[width * (move + over)];
+        // Keep the scratch buffer bounded even when restoring very tall pages.
+        var buffer = new int[width * Math.Min(64, move + over)];
         for (var i = 0; i < segments; i++)
         {
             var block = move;
@@ -149,8 +150,12 @@ public static class JmImageDecoder
                 yDestination += over;
             }
 
-            source.GetPixels(buffer, 0, width, 0, ySource, width, block);
-            result.SetPixels(buffer, 0, width, 0, yDestination, width, block);
+            for (var row = 0; row < block; row += 64)
+            {
+                var rows = Math.Min(64, block - row);
+                source.GetPixels(buffer, 0, width, 0, ySource + row, width, rows);
+                result.SetPixels(buffer, 0, width, 0, yDestination + row, width, rows);
+            }
         }
 
         return result;
@@ -159,6 +164,7 @@ public static class JmImageDecoder
     private static Bitmap.CompressFormat SaveFormatFor(string savePath) => Path.GetExtension(savePath).ToLowerInvariant() switch
     {
         ".jpg" or ".jpeg" => Bitmap.CompressFormat.Jpeg!,
+        ".webp" when Build.VERSION.SdkInt >= BuildVersionCodes.R => Bitmap.CompressFormat.WebpLossy!,
         ".webp" => Bitmap.CompressFormat.Webp!,
         // Android 的 Bitmap 没有 BMP / GIF 编码器，统一退回 PNG；GIF 源图在下载流程里会直接原样保存。
         _ => Bitmap.CompressFormat.Png!,

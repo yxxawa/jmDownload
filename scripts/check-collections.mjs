@@ -183,6 +183,9 @@ try {
     await nav('history'); await count('#historyList .history-item',2);
     assert.ok(!(await page.evaluate(() => JSON.parse(localStorage.getItem('jm-history-v2')))).some(item => item.id === '101'));
     await nav('queue'); await count('#taskList .task-item',3);
+    await page.locator('[data-retry-task="102"]').click();
+    await count('[data-remove-selected="102"]',1);
+    if (client === 'mobile') await closeOverlay();
     assert.equal(await page.locator('#taskList [data-remove-task]').count(),2);
     assert.equal(await page.locator('#taskList [data-task="103"] [data-remove-task]').count(),0);
     if (client === 'mobile') {

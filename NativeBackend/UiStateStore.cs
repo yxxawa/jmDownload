@@ -10,7 +10,7 @@ internal sealed class UiStateStore(string dataRoot)
     private readonly object _sync = new();
     private readonly string _path = Path.Combine(dataRoot, "ui-state.json");
     private static readonly HashSet<string> Keys = [
-        "jm-recent-v2", "jm-history-v2", "jm-history-dismissed-v1", "jm-logs-v2",
+        "jm-draft-v1", "jm-recent-v2", "jm-history-v2", "jm-history-dismissed-v1", "jm-logs-v2",
         "jm-theme-v2", "jm-motion-v1", "jm-layout-v1", "jm-search-sort-v1",
         "jm-search-time-v1", "jm-reader-theme-v1", "jm-haptics-v1"
     ];

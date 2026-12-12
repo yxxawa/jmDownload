@@ -1,0 +1,9 @@
+<Project>
+  <!-- Both shells serve the same files at /shared/; no copies or generation step. -->
+  <ItemGroup>
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)*.css;$(MSBuildThisFileDirectory)*.js"
+                      LogicalName="frontend/shared/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)brand\*.webp"
+                      LogicalName="frontend/shared/brand/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

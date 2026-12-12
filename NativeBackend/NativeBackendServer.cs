@@ -36,20 +36,25 @@ public sealed class NativeBackendServer : IAsyncDisposable
         "a", "t", "w", "m",
     };
 
-    public NativeBackendServer(string? appDataRoot = null, JmClient? client = null, string? projectRoot = null)
+    public NativeBackendServer(string? appDataRoot = null, JmClient? client = null, string? projectRoot = null,
+        string? defaultDownloadDir = null)
     {
         ProjectRoot = projectRoot ?? ResolveProjectRoot();
         AppDataRoot = appDataRoot ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "JMComicDesktop");
         FrontendRoot = Path.Combine(ProjectRoot, "frontend");
-        _configStore = new AppConfigStore(AppDataRoot);
+        _configStore = new AppConfigStore(AppDataRoot, defaultDownloadDir);
         _uiState = new UiStateStore(AppDataRoot);
         _client = client ?? new JmClient(AppDataRoot);
         _images = new ImageRepository(_client, AppDataRoot);
         _reader = new ReaderService(_client, _images, AppDataRoot);
         _downloadManager = new NativeDownloadManager(_client, PublishEvent, _images, _reader.Store);
     }
+
+    public event Action? DownloadStarted;
+    public DownloadSnapshot Downloads => _downloadManager.Snapshot();
+    public bool StopDownloads() => _downloadManager.RequestStop();
 
     public int Port { get; private set; }
     public string Token { get; private set; } = string.Empty;
@@ -318,22 +323,32 @@ public sealed class NativeBackendServer : IAsyncDisposable
                 return;
             }
 
-            var ids = ParseIds(downloadRequest.Ids);
+            var ids = ParseIds(downloadRequest.Ids ?? []);
             if (ids.Count == 0)
             {
                 await WriteJsonAsync(response, 400, new { detail = "no valid ids" }).ConfigureAwait(false);
                 return;
             }
 
+            // Fail before accepting a batch. The client must keep the selection on error.
+            var config = _configStore.Normalize(downloadRequest);
+            if (!Path.IsPathFullyQualified(config.BaseDir))
+                throw new ArgumentException("请选择完整的下载目录路径。");
+            StorageAccess.RequireWritableDirectory(config.BaseDir, "下载目录");
             var jobs = ids.Select(id => new DownloadJob
             {
                 ItemId = id,
-                Settings = _configStore.ToSettings(downloadRequest, id),
+                Settings = _configStore.ToSettings(config, id),
             }).ToList();
+
+            // A user may already have a read-only folder or a file named after this ID.
+            if (config.AutoPath)
+                foreach (var job in jobs)
+                    if (Path.Exists(job.Settings.BaseDir)) StorageAccess.RequireWritableDirectory(job.Settings.BaseDir, "作品目录");
 
             try
             {
-                _downloadManager.Start(jobs, downloadRequest.AlbumThreads);
+                _downloadManager.Start(jobs, config.AlbumThreads);
             }
             catch (InvalidOperationException ex)
             {
@@ -545,6 +560,7 @@ public sealed class NativeBackendServer : IAsyncDisposable
 
     private void PublishEvent(DownloadEventDto evt)
     {
+        if (evt.Type == "started") DownloadStarted?.Invoke();
         if (_sockets.IsEmpty) return;
         var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(evt, NativeJson.ApiOptions));
         foreach (var (id, socket) in _sockets)
@@ -611,12 +627,14 @@ public sealed class NativeBackendServer : IAsyncDisposable
         var result = new List<string>();
         foreach (var value in rawIds)
         {
-            foreach (var part in value.Split([',', ' ', '\r', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            foreach (var part in (value ?? string.Empty).Split([',', ' ', '\r', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
-                if (seen.Add(part))
-                {
-                    result.Add(part);
-                }
+                var photo = part.StartsWith("p", StringComparison.OrdinalIgnoreCase);
+                var digits = part.StartsWith("jm", StringComparison.OrdinalIgnoreCase) ? part[2..] : photo ? part[1..] : part;
+                if (digits.Length == 0 || !digits.All(char.IsAsciiDigit))
+                    throw new ArgumentException("请输入数字作品 ID 或 p 开头的章节 ID。");
+                var id = photo ? "p" + digits : digits;
+                if (seen.Add(id)) result.Add(id);
             }
         }
 

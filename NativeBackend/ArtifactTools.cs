@@ -15,6 +15,7 @@ public static class ArtifactTools
         ".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif",
     ];
 
+#if !ANDROID
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     private static extern int LCMapStringEx(
         string? lpLocaleName, uint dwMapFlags,
@@ -25,13 +26,19 @@ public static class ArtifactTools
     private const uint LCMAP_SIMPLIFIED_CHINESE = 0x02000000;
     private const uint LCMAP_TRADITIONAL_CHINESE = 0x04000000;
 
+#endif
+
     public static string ConvertChineseScript(string text, bool toSimplified)
     {
         if (string.IsNullOrEmpty(text)) return text;
+#if ANDROID
+        return ChineseScript.Convert(text, toSimplified);
+#else
         var flag = toSimplified ? LCMAP_SIMPLIFIED_CHINESE : LCMAP_TRADITIONAL_CHINESE;
         var dest = new char[text.Length];
         var len = LCMapStringEx("zh-Hans", flag, text, text.Length, dest, dest.Length, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
         return len > 0 ? new string(dest, 0, len) : text;
+#endif
     }
 
     // Leave room for extensions, duplicate-name suffixes and atomic-write temporary files.

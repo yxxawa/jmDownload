@@ -12,10 +12,10 @@
       document.documentElement.dataset.motion = JSON.parse(localStorage.getItem('jm-motion-v1') || '"full"');
     } catch {}
   </script>
-  <link rel="icon" href="brand/brand-avatar.webp" />
+  <link rel="icon" href="../shared/brand/brand-avatar.webp" />
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="reader.css" />
-  <link rel="stylesheet" href="bulk.css" />
+  <link rel="stylesheet" href="../shared/bulk.css" />
   <link rel="stylesheet" href="desktop.css" />
 </head>
 <body>
@@ -63,7 +63,7 @@
   <div class="app-shell">
     <aside class="sidebar" aria-label="主导航">
       <div class="brand" title="JM Download">
-        <div class="brand-mark"><img src="brand/brand-avatar.webp" width="44" height="44" alt="" /></div>
+        <div class="brand-mark"><img src="../shared/brand/brand-avatar.webp" width="44" height="44" alt="" /></div>
         <div class="brand-copy"><strong>JM Download</strong></div>
       </div>
 
@@ -184,6 +184,7 @@
             <p>查看下载进度、调整队列和处理异常。</p>
           </div>
           <div class="header-actions">
+            <button class="primary-button" id="newTaskButton"><svg><use href="#i-plus"/></svg>新建任务</button>
             <button class="secondary-button" id="openRootButton"><svg><use href="#i-folder"/></svg>打开目录</button>
             <button class="danger-button" id="stopAllButton" disabled><svg><use href="#i-pause"/></svg>停止全部</button>
           </div>
@@ -193,7 +194,7 @@
           <article class="stat-card"><span>队列总数</span><strong id="statTotal">0</strong><small>本轮任务</small></article>
           <article class="stat-card accent"><span>正在处理</span><strong id="statRunning">0</strong><small id="runningName">暂无任务</small></article>
           <article class="stat-card success"><span>已完成</span><strong id="statSuccess">0</strong><small>成功保存</small></article>
-          <article class="stat-card danger"><span>异常</span><strong id="statFailed">0</strong><small>可重新加入</small></article>
+          <article class="stat-card danger"><span>未完成</span><strong id="statFailed">0</strong><small>可重新加入</small></article>
         </div>
 
         <div class="queue-layout">
@@ -233,7 +234,7 @@
       </div>
 
       <div class="selection-empty" id="selectionEmpty">
-        <img class="mascot-art selection-art" src="brand/mascot-collection.webp" width="120" height="120" alt="" />
+        <img class="mascot-art selection-art" src="../shared/brand/mascot-collection.webp" width="120" height="120" alt="" />
         <strong>还没有选择作品</strong>
         <p>在榜单或搜索结果中点击“加入”，也可以批量粘贴 ID。</p>
         <button class="secondary-button small" id="emptyBatchButton">批量添加 ID</button>
@@ -342,14 +343,15 @@
       <div class="preference-row"><div><strong>文件名语言</strong><p>影响保存后的目录和文件名称</p></div><select id="filenameLangInput"><option value="traditional">繁体中文</option><option value="simplified">简体中文</option></select></div>
       <div class="preference-row"><div><strong>章节并发</strong><p>单个作品内同时处理的章节数</p></div><select id="photoThreadsInput"><option value="1">1（稳定）</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5（更快）</option></select></div>
     </div>
-    <div class="app-version"><img src="brand/brand-avatar.webp" width="32" height="32" alt="" /><span>JM Download <b>1.1.5</b><small>把喜欢的故事，留在身边。</small></span></div>
+    <div class="app-version"><img src="../shared/brand/brand-avatar.webp" width="32" height="32" alt="" /><span>JM Download <b>1.1.6</b><small>把喜欢的故事，留在身边。</small></span></div>
     <div class="modal-note"><svg><use href="#i-info"/></svg><p>较高并发会占用更多网络和磁盘资源。默认配置更适合长时间批量下载。</p></div>
     <div class="modal-actions"><span class="save-state"><span></span>自动保存已开启</span><button class="primary-button" data-close-modal>完成</button></div>
   </section>
 
   <div class="toast-region" id="toastRegion" aria-live="polite"></div>
-  <script src="ui-store.js" defer></script>
-  <script src="bulk.js" defer></script>
+  <script src="../shared/ui-store.js" defer></script>
+  <script src="../shared/download-form.js" defer></script>
+  <script src="../shared/bulk.js" defer></script>
   <script src="reader.js" defer></script>
   <script src="app.js" defer></script>
 </body>

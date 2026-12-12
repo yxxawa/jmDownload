@@ -14,7 +14,7 @@
   ],
   "orientation": "portrait-primary",
   "background_color": "#f5f5f5",
-  "theme_color": "#f7a51a",
+  "theme_color": "#ffffff",
   "categories": [
     "books",
     "utilities"

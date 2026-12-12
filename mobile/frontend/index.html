@@ -4,9 +4,9 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no, maximum-scale=1" />
   <meta name="color-scheme" content="light dark" />
-  <meta name="theme-color" content="#f7a51a" />
-  <meta name="theme-color" content="#f7a51a" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#24211c" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#ffffff" />
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#1e1f24" media="(prefers-color-scheme: dark)" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -18,7 +18,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180" />
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="reader.css" />
-  <link rel="stylesheet" href="bulk.css" />
+  <link rel="stylesheet" href="../../shared/bulk.css" />
   <link rel="stylesheet" href="classic.css" />
   <link rel="stylesheet" href="brand.css" />
 </head>
@@ -115,12 +115,12 @@
 
           <div class="quick-strip" id="quickStrip" aria-label="快捷操作">
             <button class="quick-action" id="quickShelf" type="button">
-              <span class="quick-action-icon"><img class="quick-mascot" src="mascot-home.webp" width="48" height="48" alt="" decoding="async"></span>
+              <span class="quick-action-icon"><img class="quick-mascot" src="../../shared/brand/mascot-home.webp" width="48" height="48" alt="" decoding="async"></span>
               <span class="quick-action-copy"><b>继续阅读</b><small id="quickShelfMeta">打开书架</small></span>
               <svg class="quick-action-arrow"><use href="#i-chevron"/></svg>
             </button>
             <button class="quick-action" id="quickQueue" type="button">
-              <span class="quick-action-icon queue"><img class="quick-mascot" src="mascot-download.webp" width="48" height="48" alt="" decoding="async"></span>
+              <span class="quick-action-icon queue"><img class="quick-mascot" src="../../shared/brand/mascot-download.webp" width="48" height="48" alt="" decoding="async"></span>
               <span class="quick-action-copy"><b>下载任务</b><small id="quickQueueMeta">队列空闲</small></span>
               <svg class="quick-action-arrow"><use href="#i-chevron"/></svg>
             </button>
@@ -210,31 +210,32 @@
           <div class="app-bar-copy"><h1>下载管理</h1><p id="queueSummary">队列目前为空</p></div>
           <div class="app-bar-actions">
             <button class="icon-btn" id="queueRefresh" aria-label="刷新任务"><svg><use href="#i-refresh"/></svg></button>
-            <span class="status-pill" id="queueStatePill">空闲</span>
+            <button class="primary-btn" id="newTaskButton"><svg><use href="#i-plus"/></svg>新建任务</button>
           </div>
         </header>
-
-        <div class="stats-strip">
-          <button class="stat" data-stat-filter="all"><span>队列</span><strong id="statTotal">0</strong></button>
-          <button class="stat is-running" data-stat-filter="running"><span>处理中</span><strong id="statRunning">0</strong></button>
-          <button class="stat is-success" data-stat-filter="success"><span>已完成</span><strong id="statSuccess">0</strong></button>
-          <button class="stat is-danger" data-stat-filter="failed"><span>异常</span><strong id="statFailed">0</strong></button>
+        <div class="segmented wide" id="queueSegments" role="group" aria-label="下载视图">
+          <button class="is-active" data-queue-panel="tasks" aria-pressed="true">任务队列</button>
+          <button data-queue-panel="logs" aria-pressed="false">活动记录</button>
         </div>
-
-        <div class="action-row">
-          <button class="ghost-btn" id="openRootButton"><svg><use href="#i-folder"/></svg>打开目录</button>
-          <button class="danger-btn" id="stopAllButton" disabled><svg><use href="#i-pause"/></svg>停止全部</button>
-          <span class="action-row-hint" id="runningName">暂无任务</span>
-        </div>
-
-        <div class="segmented wide" id="queueSegments" role="tablist">
-          <button class="is-active" data-queue-panel="tasks">任务队列</button>
-          <button data-queue-panel="logs">活动记录</button>
-        </div>
-
         <div class="screen-scroll">
+          <div class="stats-strip" role="group" aria-label="筛选任务">
+            <button class="stat is-active" data-stat-filter="all" aria-pressed="true"><span>全部</span><strong id="statTotal">0</strong></button>
+            <button class="stat is-running" data-stat-filter="running" aria-pressed="false"><span>处理中</span><strong id="statRunning">0</strong></button>
+            <button class="stat is-success" data-stat-filter="success" aria-pressed="false"><span>完成</span><strong id="statSuccess">0</strong></button>
+            <button class="stat is-danger" data-stat-filter="failed" aria-pressed="false"><span>未完成</span><strong id="statFailed">0</strong></button>
+          </div>
+          <div class="action-row" id="activeDownload" hidden>
+            <span class="status-pill" id="queueStatePill">空闲</span>
+            <span class="action-row-hint" id="runningName"></span>
+            <button class="danger-btn" id="stopAllButton" disabled><svg><use href="#i-pause"/></svg>停止全部</button>
+          </div>
           <div class="queue-panel" id="queuePanelTasks">
             <div class="task-list" id="taskList"></div>
+            <div class="download-location">
+              <svg><use href="#i-folder"/></svg>
+              <div><strong id="queuePathTitle">保存位置</strong><p id="queuePathHint"></p></div>
+              <button class="text-btn" id="openRootButton">打开目录</button>
+            </div>
           </div>
           <div class="queue-panel" id="queuePanelLogs" hidden>
             <div class="list-meta"><span>仅保留关键事件，便于定位问题</span><button class="text-btn" id="clearLogsButton">清空</button></div>
@@ -272,7 +273,7 @@
         </header>
         <div class="screen-scroll">
           <div class="profile-summary">
-            <img class="profile-avatar" src="brand-avatar.webp" width="58" height="58" alt="橙奈" />
+            <img class="profile-avatar" src="../../shared/brand/brand-avatar.webp" width="58" height="58" alt="橙奈" />
             <div><strong>JM Download</strong><p>橙奈陪你，翻开下一页</p></div>
           </div>
           <section class="group">
@@ -309,6 +310,7 @@
               <div class="row-copy"><strong>保存位置</strong><p id="settingsPathHint">—</p></div>
               <div class="path-edit">
                 <input id="pathInput" class="text-input" aria-label="保存位置" />
+                <button class="ghost-btn" id="settingsBrowse" hidden>更改位置</button>
                 <button class="text-btn" id="settingsOpenPath">打开</button>
               </div>
             </div>
@@ -335,7 +337,7 @@
             <h2 class="group-title">软件</h2>
             <div class="row">
               <div class="row-copy"><strong>JM Download 手机端</strong></div>
-              <span class="muted" id="appVersion">1.3.6</span>
+              <span class="muted" id="appVersion">1.3.7</span>
             </div>
           </section>
           <div class="scroll-tail"></div>
@@ -374,13 +376,14 @@
     <header class="sheet-head">
       <h2>下载清单 <em id="selectedCount">0</em></h2>
       <div class="sheet-head-actions">
+        <button class="text-btn" id="addIdsButton" hidden>添加 ID</button>
         <button class="text-btn" id="clearSelectedButton" hidden>清空</button>
         <button class="icon-btn" data-close-sheet aria-label="关闭"><svg><use href="#i-x"/></svg></button>
       </div>
     </header>
     <div class="sheet-body">
       <div class="selection-empty" id="selectionEmpty">
-        <img class="mascot-empty-art" src="mascot-download.webp" width="144" height="144" alt="" decoding="async">
+        <img class="mascot-empty-art" src="../../shared/brand/mascot-download.webp" width="144" height="144" alt="" decoding="async">
         <strong>还没有选择作品</strong>
         <p>点封面上的「加入」，或批量粘贴 ID</p>
         <button class="ghost-btn" id="emptyBatchButton">批量添加 ID</button>
@@ -401,9 +404,11 @@
           <div class="setting-label-row"><label class="setting-label">保存位置</label><button class="text-btn" id="plannerOpenPath">打开</button></div>
           <button class="path-field" id="folderBrowse">
             <svg><use href="#i-folder"/></svg>
-            <span id="plannerPathLabel">C:\JMDownLoad</span>
+            <span id="plannerPathLabel">读取中…</span>
             <svg class="path-chevron"><use href="#i-chevron"/></svg>
           </button>
+          <p class="storage-help" id="storageHelp" hidden></p>
+          <button class="text-btn" id="usePrivate" hidden>改用免授权目录</button>
           <label class="switch-row">
             <span><strong>按作品自动分目录</strong></span>
             <input type="checkbox" id="autoPathInput" checked><i></i>
@@ -423,6 +428,7 @@
     </div>
 
     <div class="sheet-foot">
+      <p id="downloadError" role="alert" hidden></p>
       <div class="save-state" id="saveState"><span></span>设置已同步</div>
       <button class="primary-btn large" id="startDownloadButton" disabled>
         <svg><use href="#i-download"/></svg><b>开始下载</b>
@@ -449,7 +455,7 @@
     </div>
   </section>
 
-  <!-- ───────────── 电脑端目录选择 ───────────── -->
+  <!-- ───────────── 目录选择 ───────────── -->
   <section class="sheet sheet-tall" id="folderSheet" role="dialog" aria-modal="true" aria-labelledby="folderTitle" hidden>
     <div class="sheet-grip"></div>
     <header class="sheet-head">
@@ -461,7 +467,8 @@
     </header>
     <div class="sheet-body">
       <input id="folderPath" class="text-input" autocapitalize="off" spellcheck="false" aria-label="当前目录" />
-      <p class="sheet-note" style="margin-top:12px">下载文件会保存到这个目录</p>
+      <p class="sheet-note" id="folderNote" style="margin-top:12px">下载文件会保存到这个目录</p>
+      <button class="ghost-btn" id="storageGrant" hidden>授权访问公共目录</button>
       <div class="folder-list" id="folderList"></div>
     </div>
     <div class="sheet-foot">
@@ -540,8 +547,9 @@
     </section>
 
   <div class="toast-region" id="toastRegion" aria-live="polite"></div>
-  <script src="ui-store.js" defer></script>
-  <script src="bulk.js" defer></script>
+  <script src="../../shared/ui-store.js" defer></script>
+  <script src="../../shared/download-form.js" defer></script>
+  <script src="../../shared/bulk.js" defer></script>
   <script src="reader.js" defer></script>
   <script src="app.js" defer></script>
 </body>

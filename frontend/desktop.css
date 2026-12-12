@@ -2,27 +2,27 @@
 
 :root {
   color-scheme: light;
-  --bg: #f5f6f8;
+  --bg: #f7f7f8;
   --bg-soft: #f9fafc;
   --surface: #ffffff;
   --surface-solid: #ffffff;
   --surface-raised: #ffffff;
-  --surface-muted: #eff1f5;
+  --surface-muted: #f1f2f4;
   --sidebar: #ffffff;
   --text: #1f2027;
   --text-2: #525461;
   --text-3: #686b78;
   --line: #e7e9ef;
   --line-strong: #d5d8e2;
-  --accent: #9a5400;
-  --accent-2: #7e4400;
-  --accent-fill: #f7a51a;
-  --accent-fill-hover: #ffb433;
-  --accent-on: #342300;
-  --accent-soft: #fff2da;
-  --accent-softer: #fff9ee;
-  --gold: #9a5400;
-  --gold-soft: #fff2da;
+  --accent: #a84616;
+  --accent-2: #90380e;
+  --accent-fill: #bb4b18;
+  --accent-fill-hover: #a34216;
+  --accent-on: #ffffff;
+  --accent-soft: #fff0e6;
+  --accent-softer: #fff8f4;
+  --gold: #a84616;
+  --gold-soft: #fff0e6;
   --danger: #c63e4d;
   --danger-soft: #fff0f2;
   --success: #2b7a5e;
@@ -34,7 +34,7 @@
   --shadow-sm: 0 1px 2px rgba(24, 28, 38, .04), 0 4px 12px rgba(24, 28, 38, .04);
   --shadow-md: 0 4px 12px rgba(20, 24, 36, .06), 0 14px 36px rgba(20, 24, 36, .09);
   --shadow-lg: 0 10px 28px rgba(15, 18, 28, .12), 0 28px 72px rgba(15, 18, 28, .18);
-  --shadow-accent: 0 6px 18px rgba(247, 165, 26, .28);
+  --shadow-accent: 0 6px 18px rgba(157, 63, 18, .15);
   --radius-sm: 8px;
   --radius: 12px;
   --radius-lg: 16px;
@@ -56,18 +56,18 @@
   --sidebar: #1b1c22;
   --text: #f2f1f5;
   --text-2: #b8b8c4;
-  --text-3: #8c8e9c;
+  --text-3: #a8aaba;
   --line: #2d303c;
   --line-strong: #414556;
-  --accent: #ffc266;
-  --accent-2: #ffd694;
-  --accent-fill: #f7ad35;
-  --accent-fill-hover: #ffbe52;
-  --accent-on: #342300;
-  --accent-soft: #3a2f20;
+  --accent: #ffb68d;
+  --accent-2: #ffd4b9;
+  --accent-fill: #ffad7b;
+  --accent-fill-hover: #ffbc90;
+  --accent-on: #2e1609;
+  --accent-soft: #412e23;
   --accent-softer: #29231b;
   --gold: #f6c16c;
-  --gold-soft: #3a2f20;
+  --gold-soft: #412e23;
   --danger: #f28b96;
   --danger-soft: #3d262c;
   --success: #79cba6;
@@ -1257,31 +1257,23 @@ input[type="range"]:active::-webkit-slider-thumb {
 
 /* ── Queue, Stats & Logs ── */
 .stats-grid {
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  gap: 14px;
+  display: grid;
+  gap: 0;
+  padding: 18px 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface-solid);
   box-shadow: none;
 }
-.stat-card {
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface-solid);
-  padding: 16px 18px;
-  box-shadow: var(--shadow-sm);
-  transition: transform 200ms var(--ease), border-color 180ms var(--ease);
+.stat-card, .stat-card.accent, .stat-card:last-child {
+  min-width: 0;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
-.stat-card:hover {
-  transform: translateY(-2px);
-  border-color: var(--line-strong);
-}
-.stat-card:last-child {
-  border-right: 1px solid var(--line);
-}
-.stat-card.accent {
-  background: var(--accent-soft);
-  border-color: color-mix(in srgb, var(--accent-fill) 28%, transparent);
-}
+.stat-card + .stat-card { border-left: 1px solid var(--line); }
 .stat-card strong {
   font-size: 28px;
   font-weight: 700;
@@ -1381,6 +1373,11 @@ input[type="range"]:active::-webkit-slider-thumb {
 .task-item.is-success .progress-track i {
   background: var(--success);
 }
+#taskList .empty-state button { margin: 18px auto 0; }
+.task-actions .retry-task { color: var(--accent); }
+.task-item.is-failed .task-main p { white-space: normal; overflow-wrap: anywhere; color: var(--danger); line-height: 1.6; }
+#view-queue .header-actions { flex-wrap: wrap; justify-content: flex-end; }
+#view-queue .header-actions button { white-space: nowrap; }
 .task-actions button {
   width: 32px;
   height: 32px;
@@ -1405,10 +1402,19 @@ input[type="range"]:active::-webkit-slider-thumb {
   font-variant-numeric: tabular-nums;
   color: var(--text-3);
 }
-.log-list .empty-state .mascot-art {
-  width: 98px;
-  height: 98px;
+.log-list .empty-state > svg {
+  width: 40px;
+  height: 40px;
+  margin: 0 auto 16px;
+  color: var(--text-3);
+  stroke-width: 1.4;
 }
+.queue-layout:has(#taskList .empty-state):has(#logList .empty-state) { align-items: stretch; }
+.log-list:has(> .empty-state) { height: auto; }
+#view-queue .compact-header { align-items: center; }
+#view-queue .panel { min-width: 0; box-shadow: none; }
+#view-queue .log-entry p { overflow-wrap: anywhere; }
+#view-queue .page-overline { color: var(--accent); }
 
 /* ── History & Shelf (Fixed Double-Active Tab Bug) ── */
 .history-filters {
