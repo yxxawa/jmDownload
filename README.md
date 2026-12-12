@@ -4,7 +4,18 @@
 
 [已发布版本](https://github.com/yxxawa/jmDownload/releases) · [Android 构建与排错](mobile/README.md) · [开发说明](docs/DEVELOPMENT.md) · [更新记录](docs/CHANGELOG.md)
 
-> 当前源码：Windows **1.1.6** / Android **1.3.7**。下方描述的是本次源码改动，已有的 Release 附件不会自动更新。
+## 下载安装
+
+| 设备 | 下载 | 说明 |
+| --- | --- | --- |
+| Windows 11 / 10，Intel 或 AMD 电脑 | [1.1.6 x64](https://github.com/yxxawa/jmDownload/releases/download/20261212/JMDownload-win-x64.exe) | 自包含单文件，需 WebView2 Runtime |
+| Windows on ARM | [1.1.6 ARM64](https://github.com/yxxawa/jmDownload/releases/download/20261212/JMDownload-win-arm64.exe) | 交叉构建，需 WebView2 Runtime |
+| Android ARM64，体验下载修复 | [1.3.7 预览版](https://github.com/yxxawa/jmDownload/actions/runs/48977789649) | 登录 GitHub，下载 Artifacts 中的 `JMDownload-android-arm64-preview`，解压后安装 APK |
+| Android ARM64，原正式版 | [1.3.6 APK](https://github.com/yxxawa/jmDownload/releases/download/20261201/JMDownload-android-arm64.apk) | 保留原包名和签名，未包含本次下载修复 |
+
+**Android 1.3.7 预览版与正式版可并存，数据相互独立。请保留原应用。** 预览包由 GitHub Actions 限时提供。过期后可按[手机端说明](mobile/README.md)自行构建。下文的下载与导出步骤适用于 1.3.7。
+
+Windows 11 x64 上已通过发布包自检、隔离环境窗口启动和离线下载测试。Android 已在 Android 15 x86_64 模拟器验证离线下载和文件导出。两个平台的 ARM64 包均未做实机验证，在线内容源可用性未验证。
 
 ## Android 上下载
 
@@ -34,7 +45,7 @@
 
 ## 从源码运行
 
-在 Windows 的 PowerShell 中，从仓库根目录执行。Windows 项目目标为 `net9.0-windows`，需要 WebView2 Runtime。Android 项目使用 .NET 10 Android 工作负载、JDK 和 Android SDK，详见[手机端说明](mobile/README.md)。
+在 Windows 的 PowerShell 中，从仓库根目录执行。Windows 项目目标为 `net10.0-windows`，需要 WebView2 Runtime。Android 项目使用 .NET 10 Android 工作负载、JDK 和 Android SDK，详见[手机端说明](mobile/README.md)。
 
 ```powershell
 # 运行 Windows GUI

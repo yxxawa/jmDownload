@@ -11,7 +11,7 @@ import tempfile
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-DLL = ROOT / "bin/Release/net9.0-windows/DesktopShell.dll"
+DLL = ROOT / "bin/Release/net10.0-windows/DesktopShell.dll"
 
 
 @contextlib.contextmanager
