@@ -10,10 +10,9 @@
 | --- | --- | --- |
 | Windows 11 / 10，Intel 或 AMD 电脑 | [1.1.6 x64](https://github.com/yxxawa/jmDownload/releases/download/20261212/JMDownload-win-x64.exe) | 自包含单文件，需 WebView2 Runtime |
 | Windows on ARM | [1.1.6 ARM64](https://github.com/yxxawa/jmDownload/releases/download/20261212/JMDownload-win-arm64.exe) | 交叉构建，需 WebView2 Runtime |
-| Android ARM64，体验下载修复 | [1.3.7 预览版](https://github.com/yxxawa/jmDownload/actions/runs/48977789649) | 登录 GitHub，下载 Artifacts 中的 `JMDownload-android-arm64-preview`，解压后安装 APK |
-| Android ARM64，原正式版 | [1.3.6 APK](https://github.com/yxxawa/jmDownload/releases/download/20261201/JMDownload-android-arm64.apk) | 保留原包名和签名，未包含本次下载修复 |
+| Android ARM64 | [1.3.7 APK 直接下载](https://github.com/yxxawa/jmDownload/releases/download/20261212/JMDownload-android-arm64.apk) | 独立安装预览版，包含下载与导出修复 |
 
-**Android 1.3.7 预览版与正式版可并存，数据相互独立。请保留原应用。** 预览包由 GitHub Actions 限时提供。过期后可按[手机端说明](mobile/README.md)自行构建。下文的下载与导出步骤适用于 1.3.7。
+**1.3.7 可与 [1.3.6](https://github.com/yxxawa/jmDownload/releases/tag/20261201) 并存。** 这次发布使用独立包名 `com.jmd.mobile.preview` 和不同签名，不会覆盖原应用或自动迁移数据。请保留原应用。下文的下载与导出步骤适用于 1.3.7。
 
 Windows 11 x64 上已通过发布包自检、隔离环境窗口启动和离线下载测试。Android 已在 Android 15 x86_64 模拟器验证离线下载和文件导出。两个平台的 ARM64 包均未做实机验证，在线内容源可用性未验证。
 
